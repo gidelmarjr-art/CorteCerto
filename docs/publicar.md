@@ -55,11 +55,13 @@ Só comece com o `backend/.env.vercel` já criado pelo passo anterior. Sem as va
 1. Na Vercel, clique em **Add New**, **Project** e importe o repositório `CorteCerto`.
 2. A Vercel encontra as duas pastas e sugere juntar tudo num projeto só (**Services**). Não use essa opção nem o texto de **Copy prompt**: na linha `backend`, clique em **Import single project**.
 3. Dê o nome `cortecerto-api` e confira se **Root Directory** está em `backend`.
-4. Em **Environment Variables**, clique em **Import .env** e escolha `backend/.env.vercel`.
+4. Em **Environment Variables**, clique em **Import .env** e escolha `backend/.env.vercel`. Antes de seguir, veja se os três nomes apareceram: `DATABASE_URL`, `BANCO_CERTIFICADO` e `CHAVE_DO_SITE`.
 5. Clique em **Deploy**.
 6. No fim, abra o projeto e copie o endereço curto que aparece em **Domains**, como `cortecerto-api.vercel.app`. O endereço comprido, com letras sorteadas, é fechado e não serve.
 
 Para conferir, abra esse endereço com `/saude` no fim. A resposta é `{"ok":true}`.
+
+Se a publicação falhar, não importe o repositório de novo: isso cria outro projeto. Acerte o que faltou no mesmo projeto e use **Redeploy**. No fim ficam dois projetos, um para cada pasta.
 
 ## 5. Publicar o site
 
@@ -96,6 +98,7 @@ Antes de passar o endereço a clientes, troque o conteúdo de amostra e escreva 
 | "Falta DATABASE_URL", "CHAVE_DO_SITE" ou "API_URL"          | No projeto, abra **Settings**, **Environment Variables**, e importe o `.env.vercel` dele. Depois, em **Deployments**, faça um **Redeploy** |
 | "O back end não respondeu" ou "respondeu 401", ao gerar o site | `API_URL` está errado. Confira se é o endereço curto do servidor              |
 | "O site e o servidor estão com chaves diferentes"          | Cole nos dois projetos o mesmo `CHAVE_DO_SITE` e faça um **Redeploy** nos dois    |
+| O `/saude` fica carregando e não responde                  | O servidor travou ao ligar. Na pasta `backend`, rode `npm run teste`: um dos testes liga o servidor do jeito da Vercel |
 | O site abre, mas a agenda não carrega                      | Veja no Supabase se o projeto está pausado, e na Vercel, em **Logs** do servidor  |
 
 ## Usar outra hospedagem
