@@ -2,7 +2,11 @@
    ?item=maquina&w=1600&spp=200 (spp=0: só a prévia rápida, sem traçado de raios) */
 import * as THREE from 'three/webgpu';
 import { WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu';
-import { itens } from './modelos.js';
+import { PhysicalCamera } from '/node_modules/three-gpu-pathtracer/src/objects/PhysicalCamera.js';
+import { itens as ferramentas } from './modelos.js';
+import { produtos } from './produtos.js';
+
+const itens = { ...ferramentas, ...produtos };
 
 const q = new URLSearchParams(location.search), nome = q.get('item'), W = +(q.get('w') ?? 1200), spp = +(q.get('spp') ?? 0), item = itens[nome];
 const H = Math.round(W / item.proporcao);
@@ -30,13 +34,25 @@ const emPe = [[[-1, 0.25, 0.35], 0.32, 1.5, 13], [[1, 0.2, 0.1], 0.22, 1.6, 11],
 
 // Bustos: luz principal grande, alta e à esquerda; contraluz dos dois lados para soltar o cabelo escuro do fundo.
 const retrato = [[[-0.6, 0.75, 0.9], 0.95, 0.9, 2.5], [[1, 0.35, -0.45], 0.5, 1.2, 5.5], [[-1, 0.3, -0.7], 0.45, 1.1, 4], [[0.6, 0.05, 1], 0.8, 0.8, 0.35], [[0, 1, -0.25], 1.1, 0.6, 2.4]];
+// Produtos: um sol macio no alto à esquerda faz a sombra; tiras dos lados desenham o vidro e o plástico preto.
+const produto = [[[-0.75, 0.95, 0.6], 0.2, 0.2, 30], [[0.9, 0.3, 0.9], 0.6, 0.6, 0.6], [[0.05, 1, 0.12], 0.9, 0.7, 0.8], [[-1, 0.22, 0.12], 0.12, 0.8, 7], [[1, 0.26, -0.02], 0.12, 0.8, 7]];
+const produtoEscuro = [[[-0.75, 0.95, 0.6], 0.24, 0.24, 26], [[0.9, 0.3, 0.9], 0.5, 0.6, 1.1], [[0.05, 1, 0], 0.9, 0.7, 2.2], [[-1, 0.24, -0.12], 0.2, 0.9, 11], [[1, 0.26, -0.16], 0.2, 0.9, 11]];
+const LUZ = { retrato: [retrato, 0.1], produto: [produto, 0.2], 'produto-escuro': [produtoEscuro, 0.2] };
 const r = new THREE.WebGPURenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 await r.init();
-r.setPixelRatio(1); r.setSize(W, H); r.setClearColor(0, 0); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; document.body.append(r.domElement);
-const cena = new THREE.Scene(); cena.environment = luzes(item.luz ? retrato : item.emPe ? emPe : deitado, item.luz ? 0.1 : item.emPe ? 0.05 : 0.12); cena.environmentIntensity = 1;
-const obj = item.faz(); cena.add(obj);
-const fov = item.emPe ? 16 : 14, dist = (item.largura / 2) / Math.tan((fov / 2) * Math.PI / 180) / item.proporcao, cam = new THREE.PerspectiveCamera(fov, item.proporcao, 1, 400), [cx, cy] = item.centro ?? [0, 0];
-cam.position.set(cx, item.emPe ? cy + 1.2 : cy, dist); cam.lookAt(cx, cy, 0); cam.updateMatrixWorld();
+r.setPixelRatio(1); r.setSize(W, H); r.setClearColor(0, 0); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = item.exposicao ?? 1; document.body.append(r.domElement);
+const cena = new THREE.Scene(); cena.environment = luzes(...(LUZ[item.luz] ?? (item.emPe ? [emPe, 0.05] : [deitado, 0.12]))); cena.environmentIntensity = 1;
+const obj = await item.faz(); cena.add(obj);
+const fov = item.emPe ? 16 : 14, dist = (item.largura / 2) / Math.tan((fov / 2) * Math.PI / 180) / item.proporcao, [cx, cy] = item.centro ?? [0, 0];
+let cam = new THREE.PerspectiveCamera(fov, item.proporcao, 1, 400);
+cam.position.set(cx, item.emPe ? cy + 1.2 : cy, dist); cam.lookAt(cx, cy, 0);
+if (item.camera) {
+  // câmera de produto: distância em cm, íris em cm de raio, foco no alvo
+  const { alvo, dist: d, sobe, lado, fov: abertura, abre } = item.camera, a = sobe * Math.PI / 180, b = lado * Math.PI / 180;
+  cam = new PhysicalCamera(abertura, item.proporcao, 1, 900); cam.bokehSize = abre * 2000; cam.focusDistance = d - 2; cam.apertureBlades = 0;
+  cam.position.set(alvo[0] + d * Math.cos(a) * Math.sin(b), alvo[1] + d * Math.sin(a), alvo[2] + d * Math.cos(a) * Math.cos(b)); cam.lookAt(...alvo);
+}
+cam.updateMatrixWorld();
 
 const salvar = async (info) => { const blob = await new Promise((ok) => r.domElement.toBlob(ok, 'image/png')); await fetch(`/salvar?item=${nome}&spp=${spp}&info=${encodeURIComponent(info)}`, { method: 'POST', body: blob }); document.title = 'pronto'; };
 try {
@@ -44,7 +60,7 @@ try {
   if (!spp) { r.render(cena, cam); await salvar(gpu); }
   else {
     const pt = new WebGPUPathTracer(r), limite = +(q.get('seg') ?? 50);
-    Object.assign(pt, { maxBounces: item.emPe ? 24 : item.luz ? 4 : 8, filterGlossyFactor: 0.3, clampIndirect: 6, renderDelay: 0, fadeDuration: 0, dynamicLowRes: false, targetFrameTime: 60, maxSamples: spp });
+    Object.assign(pt, { maxBounces: item.emPe ? 24 : item.luz === 'retrato' ? 4 : item.camera ? 12 : 8, filterGlossyFactor: 0.3, clampIndirect: 6, renderDelay: 0, fadeDuration: 0, dynamicLowRes: false, targetFrameTime: 60, maxSamples: spp });
     await pt.setScene(cena, cam);
     let n = { min: 0, avg: 0 };
     for (let i = 0; !pt.complete && seg() < limite; i++) { pt.renderSample(); await new Promise(requestAnimationFrame); if (i % 60 === 0) n = await pt.getSampleCountsAsync(); }

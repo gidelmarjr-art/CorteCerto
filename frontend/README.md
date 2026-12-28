@@ -1,6 +1,6 @@
 # CorteCerto: front end
 
-O site da barbearia: página inicial, agendamento e painel. A visão geral do projeto está no [README da raiz](../README.md).
+O site da barbearia: página inicial, produtos, agendamento e painel. A visão geral do projeto está no [README da raiz](../README.md).
 
 ## Rodar
 
@@ -33,24 +33,27 @@ npm run dev
 src/
   app/                rotas do Next.js
     page.tsx          página inicial, com a ordem das seções
+    produtos/         página da linha de produtos
     agendar/          página do agendamento
     painel/           painel da barbearia
     globals.css       cores, tamanhos de texto e animações em CSS
   components/
     layout/           topo e rodapé
     secoes/           uma seção da página inicial por arquivo
+    produtos/         vitrine, carrossel do celular, botão de separar e barra da sacola
     agendar/          formulário, calendário e confirmação
     painel/           agenda do dia
     ui/               peças menores, usadas em várias telas
   lib/
-    dados.ts          conteúdo: contatos, serviços, barbeiros, horários e dúvidas
+    dados.ts          conteúdo: contatos, serviços, barbeiros, produtos, horários e dúvidas
     api.ts            uma função por rota do back end
     agenda.ts         back end simulado no navegador (sai quando o real entrar)
     tipos.ts          formato do agendamento e dos erros
     tempo.ts          datas e horas, sempre no horário de Brasília
     proximo.ts        cálculo da próxima vaga
     contato.ts        links do WhatsApp e do mapa
-public/img/           ferramentas, bustos e relógio em 3D, e imagem de compartilhamento
+    sacola.ts         produtos separados, guardados no navegador
+public/img/           ferramentas, bustos, relógio, produtos e mechas em 3D, e imagem de compartilhamento
 estudio/              modelos 3D das imagens (não vai para produção)
 ```
 
@@ -79,9 +82,17 @@ Com tudo ligado, apague `src/lib/agenda.ts`.
 - **Calendário:** `src/components/agendar/Calendario.tsx` mostra o mês inteiro. Cada dia traz a primeira vaga e quantas ainda há; em telas estreitas, um a três pontos fazem esse papel. Setas, Home, End, Page Up e Page Down andam pelos dias.
 - **Período aberto:** `diasAbertos`, em `dados.ts`, é quantos dias à frente dá para agendar.
 
+## Produtos
+
+- **Dados:** a lista fica em `produtos`, em `dados.ts`. A foto é `public/img/<id>.webp`, na proporção 4:5. Para usar a foto de um produto real, salve com o mesmo nome.
+- **Favoritos:** a seção da página inicial (`src/components/secoes/Favoritos.tsx`) lê o campo `favorito` de cada barbeiro. A foto é uma só, com os quatro produtos na ordem dos barbeiros. Ao trocar um favorito, refaça `favoritos.webp`.
+- **Celular:** até 900 px de largura, os favoritos e a linha viram um carrossel de um produto por vez (`src/components/produtos/Carrossel.tsx`). Ele passa com o dedo, com as setas ou tocando no vizinho, e dá a volta. Em `dados.ts`, `curto` é o nome gigante atrás do produto, `fundo` é a cor da tela e `deitado` marca embalagens mais largas que altas. A imagem é `public/img/solo-<id>.webp`, sem fundo.
+- **Tipo de fio:** as mechas de `src/components/produtos/Vitrine.tsx` filtram a lista pelo campo `fios` de cada produto.
+- **Sacola:** nada é cobrado no site. O que foi separado fica no navegador e segue por dois caminhos: junto com o agendamento, na observação que o barbeiro lê no painel, ou em uma mensagem pronta no WhatsApp.
+
 ## Trocar o conteúdo
 
-Contatos, serviços, preços, barbeiros, horários, feriados e dúvidas ficam em `src/lib/dados.ts`. Os títulos ficam em cada seção, em `src/components/secoes`.
+Contatos, serviços, produtos, preços, barbeiros, horários, feriados e dúvidas ficam em `src/lib/dados.ts`. Os títulos ficam em cada seção, em `src/components/secoes`.
 
 ## Imagens em 3D
 
@@ -94,4 +105,4 @@ node render.mjs maquina,pente 1500 200 50
 node exportar.cjs
 ```
 
-O primeiro comando `node` recebe os itens, a largura, as amostras e o limite de segundos por item. O segundo leva o resultado para `public/img`. Os bustos (`rafa`, `teo`, `duda` e `nando`) têm o rosto e o cabelo descritos em `estudio/cabecas.js` e pedem mais tempo: `node render.mjs rafa,teo,duda,nando 1000 400 300`. O poste tem um passo próprio, porque as faixas são desenhadas pelo site: `node render.mjs poste,poste-claro 480 260 42` e depois `node poste.cjs`. Se a abertura do site mudar, `node compartilhar.mjs http://localhost:3000/` refaz a imagem de compartilhamento com o site no ar.
+O primeiro comando `node` recebe os itens, a largura, as amostras e o limite de segundos por item. O segundo leva o resultado para `public/img`. Os bustos (`rafa`, `teo`, `duda` e `nando`) têm o rosto e o cabelo descritos em `estudio/cabecas.js` e pedem mais tempo: `node render.mjs rafa,teo,duda,nando 1000 400 300`. O poste tem um passo próprio, porque as faixas são desenhadas pelo site: `node render.mjs poste,poste-claro 480 260 42` e depois `node poste.cjs`. As fotos de produtos e as mechas estão em `estudio/produtos.js`, com rótulos desenhados na fonte da marca. Depois do `render.mjs`, elas passam por `node limpar.cjs`, que tira o granulado e leva para `public/img`. As medidas usadas foram `1680 320 140` em `favoritos,linha`, `880 400 72` nos produtos, `720 300 42` nos recortes sem fundo (`solo-<id>`) e `420 400 45` nas mechas (`fio-liso`, `fio-ondulado` e as outras). Se a abertura do site mudar, `node compartilhar.mjs http://localhost:3000/` refaz a imagem de compartilhamento com o site no ar.

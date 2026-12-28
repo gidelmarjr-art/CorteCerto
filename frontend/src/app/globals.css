@@ -77,7 +77,8 @@
   /* ---------- Topo ----------
      sempre fixo. No alto da página é transparente e largo; ao descer vira uma barra branca, compacta e solta das bordas */
   .topo { position: fixed; z-index: 50; inset: 0 0 auto; pointer-events: none; color: #fff; transition: color 250ms ease; }
-  .topo[data-rolou] { color: var(--color-tinta); }
+  .topo[data-rolou], .topo[data-claro] { color: var(--color-tinta); }
+  @media (min-width: 901px) { .topo[data-claro]:not([data-rolou]) .elos a[aria-current] { background-color: #fff; } }
   .barra {
     pointer-events: auto; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px;
     width: calc(100% - 2 * var(--spacing-margem) + 20px); height: 60px; margin: 14px auto 0; padding: 0 8px 0 10px; border-radius: 30px;
@@ -96,6 +97,7 @@
   .elos { display: flex; gap: 2px; }
   .elos a { @apply flex h-10 items-center rounded-full px-4 font-medium whitespace-nowrap; transition: background-color 200ms ease; }
   @media (min-width: 901px) and (max-width: 1040px) { .barra { gap: 8px; } .elos { gap: 0; } .elos a { padding-inline: 9px; font-size: 1rem; } }
+  @media (min-width: 901px) and (max-width: 959px) { .elos a { padding-inline: 6px; } }
   .elos a[aria-current] { background-color: var(--color-gelo2); }
   .abre-menu { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background-color: var(--color-tinta3); color: #fff; }
   .topo[data-rolou] .abre-menu { background-color: var(--color-tinta); }
@@ -257,6 +259,61 @@
   @media (hover: hover) and (pointer: fine) { .hora-livre:hover { background-color: var(--color-azul); } }
 
   /* ---------- Escolhas do agendamento ---------- */
+  /* ---------- Produtos ---------- */
+  /* carrossel do celular: a cor da tela é a do produto que está no centro */
+  .carrossel { --passo: min(48vw, 380px); position: relative; padding: clamp(36px, 10vw, 72px) 0 clamp(20px, 6vw, 48px); overflow: clip; background-color: var(--color-gelo2); transition: background-color 450ms ease, color 450ms ease; }
+  .carrossel[data-cor='azul'] { background-color: var(--color-azul); }
+  .carrossel[data-cor='escuro'] { background-color: var(--color-tinta); color: #fff; }
+  .carrossel-titulo { padding-inline: var(--spacing-margem); text-align: center; font-size: clamp(1.75rem, 7.4vw, 3rem); line-height: 1; }
+  .palco-produto { position: relative; height: clamp(344px, 105vw, 620px); margin-top: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .palco-produto:active { cursor: grabbing; }
+  /* cada peça ocupa o palco inteiro: o nome fica em cima do produto, que cobre só o pé das letras */
+  .peca { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; }
+  .peca-nome { font: 700 min(38vw, calc(128vw / var(--letras)), 260px) / 0.74 var(--font-titulo); letter-spacing: -0.045em; text-transform: uppercase; white-space: nowrap; color: #fff; transition: color 450ms ease; }
+  .peca-acento { font-size: min(30vw, 190px); } /* o acento precisa caber embaixo do título */
+  .carrossel[data-cor='escuro'] .peca-nome { color: var(--color-azul); }
+  .carrossel[data-cor='claro'] .peca-nome { color: var(--color-tinta); }
+  .peca-foto { position: relative; margin-top: -5vw; transform-origin: 50% 100%; pointer-events: auto; }
+  .peca-foto::after { content: ''; position: absolute; z-index: -1; left: 8%; right: 8%; bottom: -8px; height: 22px; border-radius: 50%; background-color: rgb(11 15 18 / 0.42); filter: blur(11px); }
+  .peca-foto img { position: relative; display: block; max-width: none; }
+  .peca-alta { width: auto; height: clamp(270px, 80vw, 450px); }
+  .peca-larga { width: min(70vw, 430px); height: auto; }
+  .carrossel-texto { display: flex; align-items: center; gap: 4px; min-height: 96px; margin-top: 24px; padding-inline: max(8px, calc(50vw - 280px)); }
+  .seta { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; transition: transform 160ms var(--ease-saida); }
+  .seta:active { transform: scale(0.88); }
+  .elo-simples { display: inline-flex; min-height: 48px; align-items: center; margin-top: 4px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .escuro .contador { background-color: var(--color-tinta2); }
+  .fios { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: clamp(24px, 3vw, 48px); }
+  .linha-texto { position: relative; z-index: 1; animation: entra 700ms var(--ease-saida) backwards; }
+  @keyframes entra { from { opacity: 0; transform: translateY(28px); } }
+  .linha-toda { background-color: #e9eff3; padding-top: clamp(116px, 10vw, 160px); overflow: clip; }
+  /* a foto começa no mesmo tom do fundo: o alto dela se dissolve para não ter emenda */
+  .linha-foto { display: block; width: 100%; height: clamp(300px, 47vw, 860px); margin-top: clamp(-40px, -2vw, 0px); object-fit: cover; object-position: 50% 100%; mask-image: linear-gradient(transparent, #000 14%); }
+  .fio { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; height: clamp(168px, 27vw, 400px); padding: 0 clamp(10px, 1.4vw, 22px) clamp(10px, 1.3vw, 18px); overflow: clip; text-align: left; font-size: clamp(1rem, 1.45vw, 1.375rem); font-weight: 600; }
+  /* a mecha pende do alto do cartão, com a ponta presa fora dele */
+  @media (max-width: 900px) {
+    /* em telas pequenas as mechas ficam em uma linha só, que corre de lado */
+    .fios { display: flex; gap: 8px; margin-inline: calc(-1 * var(--spacing-margem)); padding-inline: var(--spacing-margem); overflow-x: auto; scroll-padding-inline: var(--spacing-margem); scrollbar-width: none; }
+    .fio { flex: 1 0 104px; scroll-snap-align: start; }
+  }
+  .fio-mecha { position: absolute; top: -3%; left: 50%; width: auto; max-width: none; height: 84%; transform: translateX(-50%); transform-origin: 50% 0; transition: transform 600ms var(--ease-saida); }
+  .fio-crespo { height: 76%; }
+  .fio-barba { height: 58%; }
+  .fio[aria-checked='true'] .fio-mecha { transform: translateX(-50%) rotate(-5deg); }
+  .produto-foto { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-saida); }
+  .conta { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background-color: var(--color-tinta3); transition: transform 160ms var(--ease-saida), background-color 160ms ease; }
+  .conta:active { transform: scale(0.92); }
+  .conta:disabled { opacity: 0.4; }
+  .conta:focus-visible { outline-color: var(--color-azul); outline-offset: 1px; }
+  .sacola { animation: sobe 500ms var(--ease-barra) backwards; }
+  @keyframes sobe { from { transform: translateY(100%); } }
+  @media (hover: hover) and (pointer: fine) {
+    .fio:hover .fio-mecha { transform: translateX(-50%) rotate(-5deg); }
+    .produto:hover .produto-foto { transform: scale(1.04); }
+    .conta:not(:disabled):hover { background-color: #36414a; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sacola, .linha-texto { animation: none; } .fio-mecha, .produto-foto { transition: none; } }
+
   .escolha { background-color: #fff; border-radius: 20px; transition: background-color 160ms ease, transform 160ms var(--ease-saida); }
   .escolha:active { transform: scale(0.985); }
   .escolha[aria-checked='true'] { background-color: var(--color-azul); }
@@ -264,6 +321,7 @@
   @media (hover: hover) and (pointer: fine) { .escolha:not(:disabled):not([aria-checked='true']):hover { background-color: var(--color-azul3); } }
   /* a barra da reserva é fixa no rodapé: o que recebe foco para acima dela */
   html:has(.reserva) { scroll-padding-top: 24px; scroll-padding-bottom: 120px; }
+  html:has(.sacola) { scroll-padding-top: 90px; }
 
   /* ---------- Calendário ---------- cada dia é um botão que ocupa a casa inteira */
   .dia { position: relative; display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; text-align: left; transition: background-color 140ms ease; }
@@ -301,3 +359,8 @@
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
 
+/* sem JavaScript as entradas animadas não rodam: o conteúdo aparece direto */
+@media (scripting: none) {
+  [style*='opacity:0']:not(.peca-nome) { opacity: 1 !important; transform: none !important; }
+  .topo { position: absolute; }
+}

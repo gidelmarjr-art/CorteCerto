@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { buscarVagas, criarAgendamento, ouvirAgenda } from '@/lib/api';
 import { barbeiros, diasAbertos, servicos } from '@/lib/dados';
 import { agora, dataLonga, diaDaSemana, ehData, expediente, falaDia, falaDuracao, falaHora, mesCurto, nomeDoDia, numeroDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
+import { esvaziar, listar, separar, useSacola } from '@/lib/sacola';
 import { ErroApi, type Agendamento, type Vagas } from '@/lib/tipos';
 import { Calendario } from './Calendario';
 import { Confirmado } from './Confirmado';
@@ -33,6 +34,7 @@ export function Agendar() {
   const [erros, setErros] = useState<{ servico?: string; hora?: string; nome?: string; telefone?: string; geral?: string }>({});
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState<Agendamento>();
+  const { itens: separados, total: totalSeparado } = useSacola();
   const pedido = useRef(0), secaoServico = useRef<HTMLElement>(null), secaoHora = useRef<HTMLElement>(null), painelDia = useRef<HTMLDivElement>(null), campoNome = useRef<HTMLInputElement>(null), campoTel = useRef<HTMLInputElement>(null);
 
   const servico = servicos.find((s) => s.id === servicoId), barbeiro = barbeiros.find((b) => b.id === barbeiroId);
@@ -92,7 +94,8 @@ export function Agendar() {
     if (!servico || !hora || !quem) return;
     setEnviando(true);
     try {
-      setFeito(await criarAgendamento({ barbeiroId: quem, servicoId: servico.id, cliente: nome, telefone, observacao: observacao.trim() || undefined, inicio: `${data}T${hora}` }));
+      setFeito(await criarAgendamento({ barbeiroId: quem, servicoId: servico.id, cliente: nome, telefone, observacao: [separados.length && `Separar: ${listar(separados)} (${reais(totalSeparado)}).`, observacao.trim()].filter(Boolean).join(' ') || undefined, inicio: `${data}T${hora}` }));
+      esvaziar();
       scrollTo({ top: 0, behavior: 'instant' });
     } catch (x) {
       if (x instanceof ErroApi && x.status === 409) { setHora(undefined); setAviso(''); setErros({ hora: 'Alguém acabou de reservar esse horário. Atualizamos a lista, escolha outro.' }); void carregar(); vai(secaoHora.current); }
@@ -179,6 +182,22 @@ export function Agendar() {
             </div>
           </div>
         </section>
+
+        {separados.length > 0 && (
+          <section aria-labelledby="t-produtos">
+            <h2 id="t-produtos" className="text-h3">Produtos para retirar</h2>
+            <ul className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {separados.map(({ produto: p, quantos }) => (
+                <li key={p.id} className="flex items-center gap-4 rounded-[20px] bg-white p-2.5 pr-3">
+                  <img src={`/img/${p.id}.webp`} alt="" width={880} height={1100} className="h-20 w-16 shrink-0 rounded-xl object-cover" />
+                  <p className="min-w-0 flex-1 leading-snug"><span className="block font-semibold">{p.nome}</span>{quantos > 1 && `${quantos} por `}{reais(quantos * p.preco)}</p>
+                  <button type="button" aria-label={`Tirar ${p.nome}`} onClick={() => separar(p.id, 0)} className="botao botao-2 min-h-11 px-4 text-peq">Tirar</button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3">Deixamos na bancada para o dia do seu horário. São {reais(totalSeparado)}, pagos na barbearia junto com o serviço.</p>
+          </section>
+        )}
       </div>
 
       {/* a comanda fica sempre à vista no rodapé */}

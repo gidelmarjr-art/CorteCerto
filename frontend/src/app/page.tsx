@@ -6,6 +6,7 @@ import { Barbeiros } from '@/components/secoes/Barbeiros';
 import { Casa } from '@/components/secoes/Casa';
 import { Convite } from '@/components/secoes/Convite';
 import { Duvidas } from '@/components/secoes/Duvidas';
+import { Favoritos } from '@/components/secoes/Favoritos';
 import { Onde } from '@/components/secoes/Onde';
 import { Servicos } from '@/components/secoes/Servicos';
 
@@ -18,6 +19,7 @@ export default function Inicio() {
         <Servicos />
         <Agenda />
         <Barbeiros />
+        <Favoritos />
         <Casa />
         <Onde />
         <Duvidas />

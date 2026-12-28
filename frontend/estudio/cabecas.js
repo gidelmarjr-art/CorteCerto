@@ -89,7 +89,7 @@ function barba(X, y, z) {
   const boca = hypot(x / 2.35, (y + 6.2) / 1.05) - 1; // os lábios ficam livres
   return z < 2 && y < -8.6 ? -1 : min(alto - y, y - baixo, z > 6 ? boca * 1.6 : 9);
 }
-class Fios {
+export class Fios {
   pos = []; nor = []; idx = [];
   fio(pts, r) {
     const n = pts.length, b = this.pos.length / 3;

@@ -288,3 +288,5 @@ export const itens = {
   'poste-claro': { faz: () => poste('#ffffff'), largura: 4.6, proporcao: 4.6 / 20.6, emPe: true },
   vidro: { faz: vidro, largura: 9.2, proporcao: 9.2 / 15.2, centro: [0, 6.8], emPe: true },
 };
+
+export { acabar, mat, peca };
