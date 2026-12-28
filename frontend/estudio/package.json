@@ -1,0 +1,13 @@
+{
+  "name": "estudio-cortecerto",
+  "private": true,
+  "type": "module",
+  "description": "Modela e renderiza as ferramentas do site (public/img). Não vai para produção.",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "three-gpu-pathtracer": "^0.0.31",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}

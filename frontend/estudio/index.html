@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>estúdio</title>
+<style>body{margin:0;background:#0b0e10}canvas{display:block}</style>
+<script>const avisa=(m)=>fetch('/salvar?item=pagina&erro='+encodeURIComponent(m),{method:'POST'});addEventListener('error',(e)=>avisa(e.message||('nao carregou '+(e.target.src||''))),true);addEventListener('unhandledrejection',(e)=>avisa(String(e.reason&&e.reason.stack||e.reason)));</script>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/webgpu":"/node_modules/three/build/three.webgpu.js","three/tsl":"/node_modules/three/build/three.tsl.js","three/addons/":"/node_modules/three/examples/jsm/","three/examples/jsm/":"/node_modules/three/examples/jsm/","three-mesh-bvh":"/node_modules/three-mesh-bvh/src/index.js","three-mesh-bvh/webgpu":"/node_modules/three-mesh-bvh/src/webgpu/index.js","three-mesh-bvh/src/":"/node_modules/three-mesh-bvh/src/","three-gpu-pathtracer/webgpu":"/node_modules/three-gpu-pathtracer/src/webgpu/index.js"}}</script>
+<script type="module" src="/estudio.js"></script>
