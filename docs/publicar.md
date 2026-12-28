@@ -20,7 +20,7 @@ A Vercel publica o que está na `main` do GitHub, não o que está no seu comput
 ## 2. Criar o banco no Supabase
 
 1. Crie um projeto novo. Em região, escolha **South America (São Paulo)**.
-2. Na senha do banco, use só letras e números, e guarde-a.
+2. Crie a senha do banco e guarde-a. O Supabase não a mostra de novo, mas dá para trocar em **Database Settings**.
 3. Se aparecer a opção de ligar a **Data API**, deixe desligada. O projeto não usa.
 4. Com o projeto pronto, clique em **Connect**, no alto da página, e copie o endereço **Transaction pooler** (o de porta 6543).
 5. Em **Database Settings**, na parte **SSL Configuration**, baixe o certificado e salve o arquivo `.crt` dentro da pasta `backend`.
@@ -38,10 +38,10 @@ npm run publicar
 
 Na primeira vez ele cria o arquivo `backend/.env.producao` e para. Preencha as três linhas:
 
-- `DATABASE_URL`: o endereço copiado, com `[YOUR-PASSWORD]` trocado pela senha do banco
-- `DONO_EMAIL` e `DONO_SENHA`: o login do painel na internet. Use uma senha nova
+- `DATABASE_URL`: o endereço copiado, com `[YOUR-PASSWORD]` trocado pela senha do banco, do jeito que ela é
+- `DONO_EMAIL` e `DONO_SENHA`: o login do painel na internet. Use uma senha nova, com 10 caracteres ou mais
 
-Rode `npm run publicar` de novo. Ele cria as tabelas, grava o conteúdo de amostra e o login, confere se as tabelas estão protegidas e escreve dois arquivos com o que a Vercel vai pedir:
+Rode `npm run publicar` de novo. Se faltar algo, ele diz o quê; acerte e repita até aparecer **Pronto**. Ele cria as tabelas, grava o conteúdo de amostra e o login, confere se as tabelas estão protegidas e escreve dois arquivos com o que a Vercel vai pedir:
 
 - `backend/.env.vercel`, para o servidor
 - `frontend/.env.vercel`, para o site
@@ -49,6 +49,8 @@ Rode `npm run publicar` de novo. Ele cria as tabelas, grava o conteúdo de amost
 Esses arquivos têm senhas. O Git já os ignora; não os mande para ninguém.
 
 ## 4. Publicar o servidor
+
+Só comece com o `backend/.env.vercel` já criado pelo passo anterior. Sem as variáveis dele, a publicação para.
 
 1. Na Vercel, clique em **Add New**, **Project** e importe o repositório `CorteCerto`.
 2. A Vercel encontra as duas pastas e sugere juntar tudo num projeto só (**Services**). Não use essa opção nem o texto de **Copy prompt**: na linha `backend`, clique em **Import single project**.
@@ -91,7 +93,7 @@ Antes de passar o endereço a clientes, troque o conteúdo de amostra e escreva 
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `npm run publicar` para com uma frase                      | A frase diz o que corrigir. Nada fica pela metade: pode rodar de novo             |
 | `relation "..." already exists`, no SQL Editor              | A tabela já foi criada. Não rode de novo; siga para `npm run publicar`            |
-| "Falta API_URL" ou "Falta CHAVE_DO_SITE"                   | Cadastre a variável no projeto citado e faça um **Redeploy**                      |
+| "Falta DATABASE_URL", "CHAVE_DO_SITE" ou "API_URL"          | No projeto, abra **Settings**, **Environment Variables**, e importe o `.env.vercel` dele. Depois, em **Deployments**, faça um **Redeploy** |
 | "O back end não respondeu" ou "respondeu 401", ao gerar o site | `API_URL` está errado. Confira se é o endereço curto do servidor              |
 | "O site e o servidor estão com chaves diferentes"          | Cole nos dois projetos o mesmo `CHAVE_DO_SITE` e faça um **Redeploy** nos dois    |
 | O site abre, mas a agenda não carrega                      | Veja no Supabase se o projeto está pausado, e na Vercel, em **Logs** do servidor  |

@@ -7,6 +7,7 @@ import { criarBanco } from '../banco.ts';
 import { codigoDoBanco } from '../erros.ts';
 import { novoCodigo } from '../senha.ts';
 import { porCatalogo } from './catalogo.ts';
+import { lerDados, Parou } from './dados.ts';
 import { porDono } from './dono.ts';
 import { migrar } from './migrar.ts';
 
@@ -21,20 +22,9 @@ DONO_EMAIL=
 DONO_SENHA=
 `;
 
-/** Um problema que a pessoa resolve sozinha: aparece só a frase, sem o rastro do código. */
-class Parou extends Error {}
-
-function lerDados() {
+function abrirDados() {
   if (!existsSync(DADOS)) { writeFileSync(DADOS, MODELO); throw new Parou('Criei o arquivo backend/.env.producao. Preencha as três linhas e rode este comando de novo.'); }
-  const { DATABASE_URL: url = '', DONO_EMAIL: email = '', DONO_SENHA: senha = '' } = parseEnv(readFileSync(DADOS, 'utf8')) as Record<string, string>;
-  const faltam = Object.entries({ DATABASE_URL: url, DONO_EMAIL: email, DONO_SENHA: senha }).filter(([, v]) => !v.trim()).map(([k]) => k);
-  if (faltam.length) throw new Parou(`Falta preencher ${new Intl.ListFormat('pt-BR').format(faltam)} em backend/.env.producao.`);
-  if (/\[.*\]/.test(url)) throw new Parou('Em DATABASE_URL ainda há um trecho entre colchetes. Troque-o, com os colchetes, pela senha do banco.');
-  if (senha.trim().length < 10) throw new Parou('DONO_SENHA precisa de 10 caracteres ou mais.');
-  if (/@db\.[^/]+\.supabase\.co/.test(url)) throw new Parou('Esse é o endereço "Direct connection", que a Vercel não alcança. No Supabase, copie o "Transaction pooler".');
-  if (/\.pooler\.supabase\.com:5432/.test(url)) throw new Parou('Esse é o endereço "Session pooler", que esgota as conexões na Vercel. No Supabase, copie o "Transaction pooler", de porta 6543.');
-  if (!URL.canParse(url.trim())) throw new Parou('DATABASE_URL não está no formato certo. Se a senha do banco tiver símbolos como @, # ou /, crie outra só com letras e números no Supabase, em Database Settings.');
-  return { url: url.trim(), email: email.trim(), senha: senha.trim() };
+  return lerDados(readFileSync(DADOS, 'utf8'));
 }
 
 /** O arquivo baixado do Supabase, em uma linha, do jeito que cabe numa variável. */
@@ -58,7 +48,7 @@ function explicar(e: unknown): string | undefined {
 }
 
 async function publicar() {
-  const { url, email, senha } = lerDados(), certificado = lerCertificado(), banco = criarBanco(url, certificado);
+  const { url, email, senha } = abrirDados(), certificado = lerCertificado(), banco = criarBanco(url, certificado);
   try {
     const novas = await migrar(banco);
     console.log(novas.length ? `Tabelas: ${novas.join(', ')}` : 'Tabelas: já estavam em dia');

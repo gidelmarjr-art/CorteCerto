@@ -7,6 +7,7 @@ import { criarApp } from '../src/app.ts';
 import { criarBanco, type Banco } from '../src/banco.ts';
 import { urlDoBanco } from '../src/config.ts';
 import { porCatalogo } from '../src/tarefas/catalogo.ts';
+import { lerDados, Parou } from '../src/tarefas/dados.ts';
 import { porDono } from '../src/tarefas/dono.ts';
 import { migrar } from '../src/tarefas/migrar.ts';
 
@@ -287,6 +288,19 @@ test('tabelas criadas à mão no SQL Editor são reconhecidas, e a publicação 
     assert.deepEqual(await migrar(b), []);
     assert.equal(await porCatalogo(b), true);
   } finally { await b.end(); await raiz.query(`drop database ${mao} with (force)`); await raiz.end(); }
+});
+
+test('o .env.producao aceita a senha do banco como ela vem, e aponta tudo o que falta de uma vez', () => {
+  const ler = (senha: string, dono = 'senha-do-#painel') => lerDados(`# nota\r\nDATABASE_URL=postgresql://postgres.abc:${senha}@aws-0-sa-east-1.pooler.supabase.com:6543/postgres\r\nDONO_EMAIL=dono@teste.test\r\nDONO_SENHA=${dono}\r\n`);
+  const senhaDe = (escrita: string) => decodeURIComponent(new URL(ler(escrita).url).password);
+  assert.equal(senhaDe('simples123'), 'simples123');
+  assert.equal(senhaDe('[simples123]'), 'simples123');
+  assert.equal(senhaDe('[a#b/c@d?e:1]'), 'a#b/c@d?e:1');
+  assert.equal(senhaDe('ja%40pronta'), 'ja@pronta');
+  assert.equal(ler('x').senha, 'senha-do-#painel');
+  assert.throws(() => ler('[YOUR-PASSWORD]', 'curta'), (e: Error) => e instanceof Parou && /YOUR-PASSWORD/.test(e.message) && /10 caracteres/.test(e.message));
+  assert.throws(() => lerDados('DATABASE_URL=\nDONO_EMAIL=\nDONO_SENHA=\n'), /DATABASE_URL, DONO_EMAIL e DONO_SENHA/);
+  assert.throws(() => lerDados('DATABASE_URL=postgres://postgres:x@db.abc.supabase.co:5432/postgres\nDONO_EMAIL=a@b.c\nDONO_SENHA=1234567890'), /Direct connection/);
 });
 
 test('fora do computador, a conversa com o banco é cifrada e conferida', async () => {
