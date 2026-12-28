@@ -1,5 +1,6 @@
 /* As ferramentas do site, modeladas em código. Cada item devolve um grupo deitado no plano XY, visto de cima (+Z). */
 import * as THREE from 'three';
+import { busto } from './cabecas.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { PI, sin, cos, sqrt, abs, sign, pow, min, max } = Math;
@@ -252,8 +253,30 @@ export function poste(cor) {
   return g;
 }
 
+/** Relógio de parede: aro de aço, anel com as faixas do poste e mostrador esmaltado. Números e ponteiros ficam na página. */
+export function relogio() {
+  const g = new THREE.Group(), arco = (r0, r1, z0, z1, salta, n = 26) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * PI; return [mix(r0, r1, (1 - cos(a)) / 2), mix(z0, z1, i / n) + salta * sin(a)]; });
+  const torno = (pts, m) => { const l = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(max(0.0001, r), z)), 360); l.rotateX(PI / 2); return peca(l, m); };
+  const face = (m) => { m.side = THREE.DoubleSide; return m; }, louca = (cor) => face(mat({ color: cor, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.04 }));
+  g.add(torno([[10.05, -1.4], ...arco(10.05, 9.12, 0, 0.1, 0.85)], face(materiais.aco)), torno(arco(8.42, 8.12, 0.1, 0, 0.3), materiais.aco), torno([[8.2, 0], [4, 0.05], [0, 0.06]], louca('#f7f9fa')));
+  const n = 60, u = 14, v = 10, por = [[], [], []];
+  for (let k = 0; k < n; k++) for (let i = 0; i < u; i++) for (let j = 0; j < v; j++) {
+    const p = (a, b) => { const t = b / v, r = mix(8.38, 9.16, t), q = ((k + a / u) / n) * 2 * PI + t * 0.17; return [cos(q) * r, sin(q) * r, 0.05 + 0.32 * sin(t * PI)]; }, A = p(i, j), B = p(i + 1, j), C = p(i, j + 1), D = p(i + 1, j + 1);
+    por[[0, 1, 2, 1][k % 4]].push(...A, ...B, ...C, ...B, ...D, ...C);
+  }
+  por.forEach((pos, i) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.computeVertexNormals(); g.add(peca(b, louca([AZUL, '#f7f9fa', '#0b0f12'][i]))); });
+  return g;
+}
+
 export const meiaTesoura = (lado) => { const g = junta(metade(lado)); if (lado < 0) g.add(parafuso()); return g; };
+/* Pele clara para os fundos azuis, azul para os claros; cada um olha para o seu texto. */
+const retrato = (nome, giro, pele) => ({ faz: () => { const g = busto(nome, { pele }); g.rotation.y = giro; return g; }, largura: 45, proporcao: 45 / 42, centro: [0, -3.6], luz: 'retrato' });
 export const itens = {
+  rafa: retrato('rafa', 1, '#dfe6e9'),
+  teo: retrato('teo', -0.62, AZUL),
+  duda: retrato('duda', 0.5, AZUL),
+  nando: retrato('nando', -0.95, '#dfe6e9'),
+  relogio: { faz: relogio, largura: 20.6, proporcao: 1 },
   'tesoura-a': { faz: () => meiaTesoura(1), largura: 22, proporcao: 22 / 7 },
   'tesoura-b': { faz: () => meiaTesoura(-1), largura: 22, proporcao: 22 / 7 },
   tesoura: { faz: () => tesoura(0.17), largura: 22, proporcao: 22 / 9.4, centro: [-0.3, 0] },

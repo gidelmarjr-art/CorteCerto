@@ -39,7 +39,7 @@ src/
   components/
     layout/           topo e rodapé
     secoes/           uma seção da página inicial por arquivo
-    agendar/          formulário e confirmação
+    agendar/          formulário, calendário e confirmação
     painel/           agenda do dia
     ui/               peças menores, usadas em várias telas
   lib/
@@ -50,8 +50,8 @@ src/
     tempo.ts          datas e horas, sempre no horário de Brasília
     proximo.ts        cálculo da próxima vaga
     contato.ts        links do WhatsApp e do mapa
-public/img/           ferramentas em 3D e imagem de compartilhamento
-estudio/              modelos 3D das ferramentas (não vai para produção)
+public/img/           ferramentas, bustos e relógio em 3D, e imagem de compartilhamento
+estudio/              modelos 3D das imagens (não vai para produção)
 ```
 
 ## Ligar o back end
@@ -69,8 +69,15 @@ Com tudo ligado, apague `src/lib/agenda.ts`.
 - **Quando ela não aparece:** com "reduzir movimento" ligado, em links para uma seção (`/#agenda`) e ao voltar de outra página do site. Rolar, tocar ou teclar acelera a entrada.
 - **Rolagem:** a tela fica presa enquanto CORTE sai para a esquerda e CERTO para a direita, cada um com a sua metade do fundo. Atrás aparece "Hora marcada é hora cumprida". O comprimento é a `height` de `.abertura` em `globals.css`; `SAI`, em `Abertura.tsx`, é a parte dela em que as metades andam.
 - **Postes:** `src/components/ui/Poste.tsx` é a haste do "T" de cada palavra. Eles giram devagar em sentidos opostos, aceleram ao descer a página e invertem ao subir. A velocidade normal é `CALMO`, em voltas por segundo.
+- **Relógio:** `src/components/ui/Relogio.tsx` marca a hora de Brasília, com o pente nos minutos e o pincel nas horas. Durante a rolagem os ponteiros correm até a hora certa; `VOLTAS` diz quantos minutos eles percorrem.
 - **Com "reduzir movimento" ligado:** os postes ficam parados, nada fica preso na rolagem e a frase vira uma faixa azul logo abaixo.
 - **Cabeçalho:** `src/components/layout/Topo.tsx` fica sempre fixo e vira uma barra compacta ao descer. As medidas estão em `globals.css`, na parte "Topo".
+
+## Barbeiros e calendário
+
+- **Barbeiros:** cada painel de `src/components/secoes/Barbeiros.tsx` lê o barbeiro em `dados.ts`. O campo `corte` tem o nome do corte, a explicação, a descrição da imagem e o serviço que o botão já deixa escolhido. A imagem é `public/img/<id>.webp`. Para usar uma foto no lugar do busto, salve com o mesmo nome, fundo transparente e proporção 45:42.
+- **Calendário:** `src/components/agendar/Calendario.tsx` mostra o mês inteiro. Cada dia traz a primeira vaga e quantas ainda há; em telas estreitas, um a três pontos fazem esse papel. Setas, Home, End, Page Up e Page Down andam pelos dias.
+- **Período aberto:** `diasAbertos`, em `dados.ts`, é quantos dias à frente dá para agendar.
 
 ## Trocar o conteúdo
 
@@ -78,7 +85,7 @@ Contatos, serviços, preços, barbeiros, horários, feriados e dúvidas ficam em
 
 ## Imagens em 3D
 
-O poste, a tesoura, a máquina, a navalha, o pincel, o pente e o vidro foram modelados em código para este site. Para renderizar de novo é preciso ter o Google Chrome:
+O poste, a tesoura, a máquina, a navalha, o pincel, o pente, o vidro, o relógio e os quatro bustos foram modelados em código para este site. Para renderizar de novo é preciso ter o Google Chrome:
 
 ```bash
 cd estudio
@@ -87,4 +94,4 @@ node render.mjs maquina,pente 1500 200 50
 node exportar.cjs
 ```
 
-O primeiro comando `node` recebe os itens, a largura, as amostras e o limite de segundos por item. O segundo leva o resultado para `public/img`. O poste tem um passo próprio, porque as faixas são desenhadas pelo site: `node render.mjs poste,poste-claro 480 260 42` e depois `node poste.cjs`. Se a abertura do site mudar, `node compartilhar.mjs http://localhost:3000/` refaz a imagem de compartilhamento com o site no ar.
+O primeiro comando `node` recebe os itens, a largura, as amostras e o limite de segundos por item. O segundo leva o resultado para `public/img`. Os bustos (`rafa`, `teo`, `duda` e `nando`) têm o rosto e o cabelo descritos em `estudio/cabecas.js` e pedem mais tempo: `node render.mjs rafa,teo,duda,nando 1000 400 300`. O poste tem um passo próprio, porque as faixas são desenhadas pelo site: `node render.mjs poste,poste-claro 480 260 42` e depois `node poste.cjs`. Se a abertura do site mudar, `node compartilhar.mjs http://localhost:3000/` refaz a imagem de compartilhamento com o site no ar.

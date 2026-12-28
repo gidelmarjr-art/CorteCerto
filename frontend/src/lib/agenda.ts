@@ -2,7 +2,7 @@
    e recusa conflito. Só lib/api.ts usa este arquivo; com o backend pronto, ele pode ser apagado. */
 import { antecedencia, barbeiros, diasAbertos, passo, servicos, type Barbeiro } from './dados';
 import { agora, diaDaSemana, ehData, expediente, paraHora, paraMin, somaDias } from './tempo';
-import { ErroApi, type Agendamento, type Horario, type NovoAgendamento, type Status } from './tipos';
+import { ErroApi, type Agendamento, type Horario, type NovoAgendamento, type Status, type Vagas } from './tipos';
 
 const CHAVE = 'cortecerto.agenda';
 interface Guardado { novos: Agendamento[]; status: Record<string, Status> }
@@ -41,7 +41,7 @@ function sorteio(texto: string) {
   return () => { s = Math.imul(s ^ (s >>> 15), 2246822507); s = Math.imul(s ^ (s >>> 13), 3266489909); return ((s ^= s >>> 16) >>> 0) / 4294967296; };
 }
 function exemplos(b: Barbeiro, data: string): Agendamento[] {
-  const r = sorteio(`${b.id}${data}`), { data: hoje, min } = agora(), cheio = data <= hoje ? 0.72 : data <= somaDias(hoje, 2) ? 0.56 : 0.34, lista: Agendamento[] = [], cadeira = barbeiros.indexOf(b);
+  const r = sorteio(`${b.id}${data}`), { data: hoje, min } = agora(), cheio = data <= hoje ? 0.72 : data <= somaDias(hoje, 2) ? 0.56 : data <= somaDias(hoje, 14) ? 0.34 : 0.16, lista: Agendamento[] = [], cadeira = barbeiros.indexOf(b);
   let vez = Math.floor(r() * 12);
   for (const [ini, fim] of turnos(b, data)) for (let m = ini; m < fim;) {
     const servicoId = PREFERE[b.id]?.[Math.floor(r() * 4)] ?? 'degrade', d = duracaoDe(servicoId), ocupa = r() < cheio, falta = r() < 0.08;
@@ -74,6 +74,17 @@ export function horariosDe(barbeiroId: string, data: string, servicoId?: string)
     }
     return lista;
   });
+}
+
+/** Tudo o que está livre, de hoje até o último dia aberto. Sem barbeiro, cada dia começa por uma cadeira diferente. */
+export function vagas(servicoId?: string, barbeiroId?: string): Vagas {
+  const { data: hoje } = agora(), quem = barbeiroId ? [achaBarbeiro(barbeiroId)] : barbeiros, v: Vagas = {};
+  for (let i = 0; i <= diasAbertos; i++) {
+    const data = somaDias(hoje, i), dia: Record<string, string> = {};
+    for (const b of [...quem.slice(i % quem.length), ...quem.slice(0, i % quem.length)]) for (const h of horariosDe(b.id, data, servicoId)) if (h.livre) dia[h.hora] ??= b.id;
+    v[data] = Object.fromEntries(Object.entries(dia).sort(([a], [b]) => a.localeCompare(b)));
+  }
+  return v;
 }
 
 /** Confere de novo na hora de salvar: o horário pode ter sido preenchido depois que a tela abriu. */

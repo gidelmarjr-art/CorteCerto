@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Marca } from '@/components/ui/Marca';
 import { Poste, giro } from '@/components/ui/Poste';
+import { Relogio, relogio } from '@/components/ui/Relogio';
 import { falaVaga, linkVaga, primeiraVaga, type Vaga } from '@/lib/proximo';
 
 const limita = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -136,6 +137,7 @@ export function Abertura() {
       if (Math.abs(x - alvo) < 0.0004) x = alvo;
       antes = t;
       const vai = mistura(x, meio(x), 0.5);
+      relogio.falta = 1 - vai;
       for (const { lado, pecas, frase } of metades) {
         for (const n of pecas) { n.style.transform = vai ? `translate3d(${(lado * vai * 100).toFixed(3)}%, 0, 0)` : ''; n.style.visibility = vai >= 1 ? 'hidden' : ''; }
         if (frase) frase.style.transform = `translate3d(${(-lado * (1 - vai) * 12).toFixed(3)}vw, 0, 0)`;
@@ -147,7 +149,7 @@ export function Abertura() {
     pede();
     addEventListener('scroll', pede, { passive: true });
     addEventListener('resize', pede);
-    return () => { cancelAnimationFrame(id); removeEventListener('scroll', pede); removeEventListener('resize', pede); };
+    return () => { relogio.falta = 0; cancelAnimationFrame(id); removeEventListener('scroll', pede); removeEventListener('resize', pede); };
   }, []);
 
   return (
@@ -189,8 +191,11 @@ export function Abertura() {
           )}
         </div>
         <div className="promessa sobre-azul">
-          <h2><span>Hora marcada</span> <span>é hora cumprida</span></h2>
-          <p className="text-lead text-balance">Quem escolhe o barbeiro e o minuto é você. O horário fica no seu nome e a cadeira espera pronta.</p>
+          <Relogio />
+          <div className="promessa-texto">
+            <h2><span>Hora marcada</span> <span>é hora cumprida</span></h2>
+            <p className="text-lead">Quem escolhe o barbeiro e o minuto é você. O horário fica no seu nome e a cadeira espera pronta.</p>
+          </div>
         </div>
       </div>
     </section>

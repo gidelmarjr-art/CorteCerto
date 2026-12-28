@@ -2,6 +2,7 @@ import { Rodape } from '@/components/layout/Rodape';
 import { Topo } from '@/components/layout/Topo';
 import { Abertura } from '@/components/secoes/Abertura';
 import { Agenda } from '@/components/secoes/Agenda';
+import { Barbeiros } from '@/components/secoes/Barbeiros';
 import { Casa } from '@/components/secoes/Casa';
 import { Convite } from '@/components/secoes/Convite';
 import { Duvidas } from '@/components/secoes/Duvidas';
@@ -16,6 +17,7 @@ export default function Inicio() {
         <Abertura />
         <Servicos />
         <Agenda />
+        <Barbeiros />
         <Casa />
         <Onde />
         <Duvidas />

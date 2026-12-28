@@ -21,7 +21,7 @@ export const fechados: readonly string[] = ['2026-12-25', '2027-01-01'];
 /** De quantos em quantos minutos um atendimento pode começar. */
 export const passo = 30;
 /** Quantos dias à frente dá para agendar. */
-export const diasAbertos = 14;
+export const diasAbertos = 60;
 /** Antecedência mínima, em minutos. */
 export const antecedencia = 20;
 
@@ -49,17 +49,30 @@ export interface Barbeiro {
   id: string;
   nome: string;
   especialidade: string;
-  frase: string;
+  /** o corte que é a marca da pessoa; a imagem é public/img/<id>.webp */
+  corte: { nome: string; detalhe: string; imagem: string; servico: string };
   /** dia de folga na semana (0 = domingo) */
   folga: number;
   /** início do almoço, em minutos; dura uma hora */
   almoco: number;
 }
 export const barbeiros: readonly Barbeiro[] = [
-  { id: 'rafa', nome: 'Rafa', especialidade: 'Degradê', frase: 'Transição limpa, do zero ao topo.', folga: 2, almoco: h(12) },
-  { id: 'teo', nome: 'Téo', especialidade: 'Tesoura', frase: 'Comprimento médio e longo.', folga: 1, almoco: h(13) },
-  { id: 'duda', nome: 'Duda', especialidade: 'Barba e navalha', frase: 'Contorno, desenho e toalha quente.', folga: 3, almoco: h(12) },
-  { id: 'nando', nome: 'Nando', especialidade: 'Cachos e crespos', frase: 'Volume e definição, sem perder a forma.', folga: 4, almoco: h(13) },
+  {
+    id: 'rafa', nome: 'Rafa', especialidade: 'Degradê', folga: 2, almoco: h(12),
+    corte: { nome: 'Degradê médio com topo texturizado', detalhe: 'Zero na nuca e atrás da orelha, transição sem marca e topo na tesoura, solto para a frente.', imagem: 'Busto de manequim branco com degradê médio: nuca no zero e topo texturizado', servico: 'degrade' },
+  },
+  {
+    id: 'teo', nome: 'Téo', especialidade: 'Tesoura', folga: 1, almoco: h(13),
+    corte: { nome: 'Médio repartido de lado', detalhe: 'Só tesoura e pente, do topo à nuca. O comprimento cai para trás e a risca encontra o lugar dela.', imagem: 'Busto de manequim azul com cabelo médio repartido de lado e penteado para trás', servico: 'tesoura' },
+  },
+  {
+    id: 'duda', nome: 'Duda', especialidade: 'Barba e navalha', folga: 3, almoco: h(12),
+    corte: { nome: 'Máquina baixa e barba cheia', detalhe: 'Cabelo curto por igual e barba com volume. O contorno vem na navalha, depois da toalha quente.', imagem: 'Busto de manequim azul com cabelo raspado baixo e barba cheia bem contornada', servico: 'completo' },
+  },
+  {
+    id: 'nando', nome: 'Nando', especialidade: 'Cachos e crespos', folga: 4, almoco: h(13),
+    corte: { nome: 'Crespo com volume e lateral baixa', detalhe: 'Cacho por cacho, até a forma ficar redonda. A lateral desce aos poucos e some na nuca.', imagem: 'Busto de manequim branco com cachos volumosos no topo e lateral baixa', servico: 'tesoura' },
+  },
 ];
 
 export const duvidas: readonly { p: string; r: string }[] = [

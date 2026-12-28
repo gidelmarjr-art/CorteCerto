@@ -10,6 +10,8 @@ export interface NovoAgendamento {
   inicio: string;
 }
 export interface Agendamento extends NovoAgendamento { id: string; status: Status }
+/** data -> hora -> quem pode atender. Ex.: vagas['2026-12-28']['14:30'] = 'rafa' */
+export type Vagas = Record<string, Record<string, string>>;
 export interface Horario { hora: string; livre: boolean }
 
 export class ErroApi extends Error {

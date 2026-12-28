@@ -65,7 +65,6 @@ export function Agenda() {
                   <div>
                     <h3 className="text-[clamp(2.25rem,4vw,3.75rem)]">{b.nome}</h3>
                     <p className="mt-2 font-semibold">{b.especialidade}</p>
-                    <p className="text-cinza">{b.frase}</p>
                   </div>
                   <div className="min-h-26">
                     {folga ? <p className="flex min-h-26 items-center text-lead">Folga na {nomeDoDia(b.folga)}. Escolha outro dia para cortar com {b.nome}.</p>

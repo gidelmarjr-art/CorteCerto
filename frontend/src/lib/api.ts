@@ -3,7 +3,7 @@
    Serviços e barbeiros as telas ainda leem direto de dados.ts. */
 import * as agenda from './agenda';
 import { barbeiros, servicos, type Barbeiro, type Servico } from './dados';
-import type { Agendamento, Horario, NovoAgendamento, Status } from './tipos';
+import type { Agendamento, Horario, NovoAgendamento, Status, Vagas } from './tipos';
 
 /** O tempo de uma ida ao servidor, para as telas de carregamento serem usadas desde já. */
 const viagem = () => new Promise((ok) => setTimeout(ok, 160));
@@ -16,6 +16,10 @@ export async function listarBarbeiros(): Promise<readonly Barbeiro[]> { await vi
 
 /** GET /barbeiros/{id}/horarios?data=2026-12-28&servico=degrade */
 export async function buscarHorarios(barbeiroId: string, data: string, servicoId?: string): Promise<Horario[]> { await viagem(); return agenda.horariosDe(barbeiroId, data, servicoId); }
+
+/** GET /vagas?servico=degrade&barbeiro=rafa. O calendário inteiro em um pedido só: o que está livre em cada dia aberto.
+    Sem barbeiro, o backend escolhe quem atende em cada hora. */
+export async function buscarVagas(servicoId?: string, barbeiroId?: string): Promise<Vagas> { await viagem(); return agenda.vagas(servicoId, barbeiroId); }
 
 /** POST /agendamentos. Responde 409 se o horário foi preenchido por outra pessoa. */
 export async function criarAgendamento(novo: NovoAgendamento): Promise<Agendamento> { await viagem(); return agenda.criar(novo); }

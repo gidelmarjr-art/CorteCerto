@@ -23,6 +23,18 @@ export const expediente = (data: string): Faixa => (fechados.includes(data) ? nu
 const mes = (data: string) => MESES[utc(data).getUTCMonth()] ?? '';
 export const mesCurto = (data: string) => mes(data).slice(0, 3);
 
+/* Meses do calendário, como texto "2026-12" */
+export const mesDe = (data: string) => data.slice(0, 7);
+export const somaMeses = (m: string, n: number) => { const d = utc(`${m}-01`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+/** "janeiro de 2027" */
+export const nomeDoMes = (m: string) => `${mes(`${m}-01`)} de ${m.slice(0, 4)}`;
+/** As semanas que o mês ocupa, de domingo a sábado, com os dias vizinhos que as completam. */
+export function semanasDoMes(m: string): string[][] {
+  const um = `${m}-01`, inicio = somaDias(um, -diaDaSemana(um)), lista: string[][] = [];
+  for (let i = 0; i < 6; i++) { const semana = Array.from({ length: 7 }, (_, k) => somaDias(inicio, i * 7 + k)); if (mesDe(semana[0] ?? '') <= m) lista.push(semana); }
+  return lista;
+}
+
 /** 870 -> "14:30", o formato que vai para a API */
 export const paraHora = (min: number) => `${dois(Math.floor(min / 60))}:${dois(min % 60)}`;
 /** "14:30" -> 870; undefined se não for uma hora */

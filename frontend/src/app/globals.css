@@ -95,6 +95,7 @@
   .topo[data-rolou] .botao:focus-visible { outline-color: var(--color-tinta); }
   .elos { display: flex; gap: 2px; }
   .elos a { @apply flex h-10 items-center rounded-full px-4 font-medium whitespace-nowrap; transition: background-color 200ms ease; }
+  @media (min-width: 901px) and (max-width: 1040px) { .barra { gap: 8px; } .elos { gap: 0; } .elos a { padding-inline: 9px; font-size: 1rem; } }
   .elos a[aria-current] { background-color: var(--color-gelo2); }
   .abre-menu { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background-color: var(--color-tinta3); color: #fff; }
   .topo[data-rolou] .abre-menu { background-color: var(--color-tinta); }
@@ -103,7 +104,7 @@
     .topo[data-rolou] .elos a:not([aria-current]):hover { background-color: var(--color-gelo); }
   }
   @media (max-width: 900px) {
-    .barra { width: calc(100% - 28px); margin-top: 10px; padding: 0 4px 0 6px; }
+    .barra { width: calc(100% - 28px); margin-top: 10px; padding: 0 4px 0 6px; gap: 6px; }
     .topo[data-rolou] .barra { margin-top: 10px; padding: 0 8px 0 14px; }
     .elos {
       position: absolute; right: 0; top: calc(100% + 8px); width: min(320px, 100%); flex-direction: column; padding: 10px; border-radius: 28px;
@@ -171,16 +172,30 @@
   .selo .marca-traco { animation: none; stroke-dashoffset: var(--risca); }
   .selo .letra { display: inline-block; overflow: clip; overflow-clip-margin: 0.02em; }
   .selo .letra > span { display: inline-block; transform: translateY(112%); }
-  /* atrás das metades: a frase que a rolagem descobre. Sem a rolagem presa, é só a faixa azul seguinte */
-  .promessa { padding: var(--spacing-secao) var(--spacing-margem); background: var(--color-azul); text-align: center; }
+  /* atrás das metades: o relógio e a frase que a rolagem descobre. O corte passa no meio do relógio e entre as duas linhas.
+     Sem a rolagem presa, é só a faixa azul seguinte */
+  .promessa {
+    --d: min(40vw, calc(var(--tela) - 128px)); --f: min(6.5vw, 20svh);
+    display: grid; grid-template-columns: var(--d) minmax(0, 1fr); gap: clamp(28px, 5.6vw, 104px); padding: var(--spacing-secao) var(--spacing-margem); background: var(--color-azul);
+  }
+  .promessa-texto { padding-top: calc(var(--d) / 2); }
+  .promessa h2 { margin-top: calc(-0.98 * var(--f)); font-size: var(--f); line-height: 0.98; white-space: nowrap; }
   .promessa h2 span { display: block; }
-  .promessa p { max-width: 36rem; margin: 28px auto 0; }
+  .promessa p { max-width: 32rem; margin-top: 28px; text-wrap: balance; }
+  /* o mostrador é imagem; os números e os ponteiros (pente, pincel e segundos) ficam por cima */
+  .relogio { position: relative; width: var(--d); aspect-ratio: 1; }
+  .relogio > img, .relogio > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .relogio > img { filter: drop-shadow(0 calc(0.018 * var(--d)) calc(0.02 * var(--d)) rgb(11 15 18 / 0.3)); }
+  .relogio text { font: 700 8.4px var(--font-titulo); letter-spacing: -0.03em; text-anchor: middle; dominant-baseline: central; fill: var(--color-tinta); }
+  .ponteiro { position: absolute; inset: 0; filter: drop-shadow(0 calc(0.01 * var(--d)) calc(0.008 * var(--d)) rgb(11 15 18 / 0.35)); }
+  .ponteiro > * { position: absolute; left: calc(50% - var(--rabo) * 1%); top: 50%; width: calc((var(--rabo) + var(--ponta)) * 1%); height: auto; translate: 0 -50%; transform-origin: calc(100% * var(--rabo) / (var(--rabo) + var(--ponta))) 50%; will-change: transform; }
+  .pino { position: absolute; left: 50%; top: 50%; width: 5%; height: 5%; translate: -50% -50%; border-radius: 50%; background: var(--color-tinta); }
+  .pino::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: var(--color-azul); }
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     .abertura { height: 235svh; }
     .palco { position: sticky; top: 0; height: max(100lvh, var(--tela)); overflow: clip; }
     .vista { position: absolute; inset: 0; height: auto; overflow: visible; }
-    .promessa { position: absolute; inset: var(--meio) 0 auto; padding-block: 0; background: none; }
-    .promessa h2 { margin-top: -1lh; font-size: min(11.4vw, 20svh); }
+    .promessa { position: absolute; inset: calc(var(--meio) - var(--d) / 2) 0 auto; padding-block: 0; background: none; }
     .fundo-1, .fundo-2, .grupo, .promessa h2 span { will-change: transform; }
   }
   @media (max-width: 1200px) and (min-aspect-ratio: 1/1) { .abertura { --letra: min(20.5vw, calc((var(--tela) - 107px) / 2.54)); } }
@@ -201,7 +216,13 @@
     .selo { font-size: min(12.6vw, 6.5rem); }
     .canto-1 { left: var(--spacing-margem); right: auto; top: 84px; width: calc(2.1 * var(--letra) - 12px); }
     .canto-2 { right: var(--spacing-margem); bottom: calc(100% - var(--tela) + 20px); width: auto; }
+    .promessa { --f: min(11.4vw, 20svh); --d: min(76vw, calc(var(--meio) - 0.98 * var(--f) - 104px)); display: block; text-align: center; }
+    .relogio { margin: 0 auto 24px; }
+    .promessa-texto { padding-top: 0; }
+    .promessa h2 { margin-top: 0; }
+    .promessa p { margin-inline: auto; text-wrap: balance; }
   }
+  @media (max-width: 1000px) and (max-aspect-ratio: 1/1) and (scripting: enabled) and (prefers-reduced-motion: no-preference) { .promessa { top: calc(var(--meio) - 0.98 * var(--f) - 24px - var(--d)); } }
   @media (max-width: 380px) and (max-aspect-ratio: 1/1) { .abertura { --text-lead: 1.0625rem; } }
 
   /* ---------- Serviços ---------- a linha ativa abre, fica azul e a ferramenta entra deslizando */
@@ -213,6 +234,19 @@
   .aberta > .dobra > *, .dobra.aberta > * { visibility: visible; transition-delay: 0s; }
   .ferramenta { opacity: 0; transform: translateX(14%) rotate(4deg); transition: opacity 160ms ease, transform 620ms var(--ease-saida); }
   .servico[data-ativo='true'] .ferramenta { opacity: 1; transform: rotate(var(--giro, -4deg)); transition-duration: 220ms, 720ms; }
+
+  /* ---------- Barbeiros ---------- o busto encosta no chão do painel e olha para o texto */
+  .barbeiro { position: relative; display: flex; flex-direction: column; overflow: clip; padding: 40px var(--spacing-margem) 0; }
+  .barbeiro-busto { order: 2; align-self: center; width: min(104vw, 520px); max-width: none; height: auto; margin-top: 4px; }
+  .barbeiro-texto { max-width: 30rem; }
+  @media (min-width: 56.3125rem) {
+    .barbeiro { min-height: max(41vw, 480px); justify-content: center; padding-block: clamp(36px, 3.6vw, 64px); }
+    .barbeiro-busto { position: absolute; bottom: 0; left: -10%; width: 68%; margin: 0; }
+    .barbeiro-dir .barbeiro-busto { left: auto; right: -10%; }
+    .barbeiro-texto { width: 44%; margin-left: 56%; }
+    @media (max-width: 1100px) { .barbeiro-busto { width: 64%; left: -15%; } .barbeiro-dir .barbeiro-busto { right: -15%; } .barbeiro-texto { width: 52%; margin-left: 48%; } }
+    .barbeiro-dir .barbeiro-texto { margin-left: 0; }
+  }
 
   /* ---------- Horários ---------- */
   .hora { @apply inline-flex h-12 items-center justify-center rounded-full font-semibold tabular-nums; transition: transform 160ms var(--ease-saida), background-color 140ms ease; }
@@ -228,8 +262,25 @@
   .escolha[aria-checked='true'] { background-color: var(--color-azul); }
   .escolha:disabled { background-color: transparent; color: #5d6a72; }
   @media (hover: hover) and (pointer: fine) { .escolha:not(:disabled):not([aria-checked='true']):hover { background-color: var(--color-azul3); } }
-  /* no celular a barra de reserva é fixa: o que recebe foco para acima dela */
-  @media (max-width: 767px) { html:has(.reserva) { scroll-padding-bottom: 104px; } }
+  /* a barra da reserva é fixa no rodapé: o que recebe foco para acima dela */
+  html:has(.reserva) { scroll-padding-top: 24px; scroll-padding-bottom: 120px; }
+
+  /* ---------- Calendário ---------- cada dia é um botão que ocupa a casa inteira */
+  .dia { position: relative; display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; text-align: left; transition: background-color 140ms ease; }
+  .dia:disabled { background-color: var(--color-gelo); color: #5d6a72; }
+  .dia-n { display: inline-grid; place-items: center; height: 30px; border-radius: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dia[aria-current] .dia-n { min-width: 30px; background-color: var(--color-tinta); color: #fff; }
+  .dia-vaga { width: 100%; border-radius: 12px; background-color: var(--color-azul3); padding: 6px 10px; line-height: 1.25; transition: background-color 140ms ease; }
+  .dia-ponto { width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-azul); }
+  [aria-selected='true'] > .dia { background-color: var(--color-azul); }
+  [aria-selected='true'] .dia-vaga { background-color: #fff; }
+  [aria-selected='true'] .dia-ponto { background-color: var(--color-tinta); }
+  .dia:focus-visible { outline-offset: -4px; }
+  @media (hover: hover) and (pointer: fine) {
+    [aria-selected='false'] > .dia:not(:disabled):hover { background-color: var(--color-azul3); }
+    [aria-selected='false'] > .dia:not(:disabled):hover .dia-vaga { background-color: #fff; }
+  }
+  @container calendario (min-width: 760px) { .dia { align-items: flex-start; gap: 8px; padding: 10px; } .dia:not([aria-current]) .dia-n { padding-left: 2px; } }
   .campo { @apply w-full rounded-2xl bg-white px-5 text-base; min-height: 56px; box-shadow: inset 0 0 0 1.5px var(--color-gelo3); transition: box-shadow 140ms ease; }
   .campo:focus { outline: none; box-shadow: inset 0 0 0 3px var(--color-tinta); }
   .campo[aria-invalid='true'] { box-shadow: inset 0 0 0 2.5px var(--color-erro); }
