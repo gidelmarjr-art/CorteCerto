@@ -27,6 +27,8 @@ A Vercel publica o que está na `main` do GitHub, não o que está no seu comput
 
 ## 3. Preparar o banco
 
+Não precisa colar nada no **SQL Editor** do Supabase: o comando abaixo cria as tabelas. Se você já colou os arquivos de `backend/banco` lá, tudo bem, ele reconhece e segue. Mas rode mesmo assim, porque as tabelas sozinhas estão vazias e sem o login do painel.
+
 Na pasta `backend`, rode:
 
 ```bash
@@ -49,8 +51,8 @@ Esses arquivos têm senhas. O Git já os ignora; não os mande para ninguém.
 ## 4. Publicar o servidor
 
 1. Na Vercel, clique em **Add New**, **Project** e importe o repositório `CorteCerto`.
-2. Dê o nome `cortecerto-api`.
-3. Em **Root Directory**, escolha `backend`.
+2. A Vercel encontra as duas pastas e sugere juntar tudo num projeto só (**Services**). Não use essa opção nem o texto de **Copy prompt**: na linha `backend`, clique em **Import single project**.
+3. Dê o nome `cortecerto-api` e confira se **Root Directory** está em `backend`.
 4. Em **Environment Variables**, clique em **Import .env** e escolha `backend/.env.vercel`.
 5. Clique em **Deploy**.
 6. No fim, abra o projeto e copie o endereço curto que aparece em **Domains**, como `cortecerto-api.vercel.app`. O endereço comprido, com letras sorteadas, é fechado e não serve.
@@ -60,12 +62,12 @@ Para conferir, abra esse endereço com `/saude` no fim. A resposta é `{"ok":tru
 ## 5. Publicar o site
 
 1. Clique em **Add New**, **Project** e importe o mesmo repositório outra vez.
-2. Dê o nome `cortecerto`.
-3. Em **Root Directory**, escolha `frontend`.
+2. Agora clique em **Import single project** na linha `frontend`.
+3. Dê o nome `cortecerto` e confira se **Root Directory** está em `frontend`.
 4. Em **Environment Variables**, importe `frontend/.env.vercel` e preencha `API_URL` com o endereço do passo anterior.
 5. Clique em **Deploy**.
 
-O servidor precisa estar no ar antes, porque o site busca nele os serviços e os barbeiros enquanto é gerado.
+O servidor precisa estar no ar antes, porque o site busca nele os serviços e os barbeiros enquanto é gerado. É também por isso que são dois projetos: no modo **Services**, que ainda é beta, um não alcança o outro nessa hora.
 
 ## 6. Conferir
 
@@ -88,6 +90,7 @@ Antes de passar o endereço a clientes, troque o conteúdo de amostra e escreva 
 | O que aparece                                              | O que fazer                                                                       |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `npm run publicar` para com uma frase                      | A frase diz o que corrigir. Nada fica pela metade: pode rodar de novo             |
+| `relation "..." already exists`, no SQL Editor              | A tabela já foi criada. Não rode de novo; siga para `npm run publicar`            |
 | "Falta API_URL" ou "Falta CHAVE_DO_SITE"                   | Cadastre a variável no projeto citado e faça um **Redeploy**                      |
 | "O back end não respondeu" ou "respondeu 401", ao gerar o site | `API_URL` está errado. Confira se é o endereço curto do servidor              |
 | "O site e o servidor estão com chaves diferentes"          | Cole nos dois projetos o mesmo `CHAVE_DO_SITE` e faça um **Redeploy** nos dois    |

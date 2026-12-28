@@ -1,5 +1,6 @@
 /* As rotas de ponta a ponta, num PostgreSQL de verdade. Usa um banco separado, terminado em _teste. */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import pg from 'pg';
 import { criarApp } from '../src/app.ts';
@@ -270,6 +271,22 @@ test('limites: cada visitante conta sozinho, e ninguém se passa por outro', asy
     await banco.query("update tentativas set ate = now() - interval '1 second'");
     assert.deepEqual(await tenta(1, () => doSite('203.0.113.5')), [401]);
   } finally { delete process.env.CHAVE_DO_SITE; await Promise.all(copias.map((c) => c.close())); }
+});
+
+test('tabelas criadas à mão no SQL Editor são reconhecidas, e a publicação segue', async () => {
+  const mao = `${nome}_mao`, raiz = new pg.Client({ connectionString: urlDoBanco() }), daMao = new URL(url), pasta = new URL('../banco/', import.meta.url);
+  daMao.pathname = `/${mao}`;
+  await raiz.connect();
+  await raiz.query(`drop database if exists ${mao} with (force)`); await raiz.query(`create database ${mao}`);
+  const b = criarBanco(daMao.href), arquivos = readdirSync(pasta).filter((a) => a.endsWith('.sql')).sort();
+  try {
+    // só os dois primeiros à mão: o que falta entra sozinho
+    for (const a of arquivos.slice(0, 2)) await b.query(readFileSync(new URL(a, pasta), 'utf8'));
+    assert.deepEqual(await migrar(b), arquivos.slice(2));
+    assert.deepEqual((await b.query('select arquivo from migracoes order by 1')).rows.map((r) => r.arquivo), arquivos);
+    assert.deepEqual(await migrar(b), []);
+    assert.equal(await porCatalogo(b), true);
+  } finally { await b.end(); await raiz.query(`drop database ${mao} with (force)`); await raiz.end(); }
 });
 
 test('fora do computador, a conversa com o banco é cifrada e conferida', async () => {

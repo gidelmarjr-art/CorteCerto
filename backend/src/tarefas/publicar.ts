@@ -51,6 +51,7 @@ function explicar(e: unknown): string | undefined {
   if (/SELF_SIGNED|UNABLE_TO|CERT_/.test(codigo)) return 'Não deu para conferir o certificado do banco. No Supabase, em Database Settings, SSL Configuration, baixe o certificado e salve o arquivo .crt dentro da pasta backend.';
   if (codigo === '28P01' || /password authentication failed|Authentication credentials are invalid/i.test(texto)) return 'O banco recusou a senha. Confira a de DATABASE_URL ou crie outra no Supabase, em Database Settings.';
   if (/tenant or user not found/i.test(texto)) return 'O Supabase não reconheceu o projeto. Copie de novo o endereço "Transaction pooler", inteiro: o usuário tem o formato postgres.código-do-projeto.';
+  if (['42P01', '42703', '42710', '42P07'].includes(codigo)) return `As tabelas do Supabase não batem com as do projeto (${texto}). Se o banco ainda não tem dados de verdade, crie um projeto novo no Supabase e rode este comando antes de qualquer outra coisa.`;
   if (/ENOTFOUND|EAI_AGAIN/.test(codigo)) return 'O endereço do banco não existe ou a internet caiu. Copie de novo o "Transaction pooler" do Supabase.';
   if (/ETIMEDOUT|ECONNREFUSED|ENETUNREACH/.test(codigo) || /timeout/i.test(texto)) return 'O banco não respondeu. Veja no Supabase se o projeto está ativo: no plano gratuito, ele é pausado depois de uma semana sem uso.';
   return undefined;
