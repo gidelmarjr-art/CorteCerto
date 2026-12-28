@@ -2,6 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastify",
   "regions": ["gru1"],
-  "buildCommand": "npm run estrutura",
-  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]"
+  "buildCommand": "npm run estrutura"
 }

@@ -6,6 +6,9 @@ import { porCatalogo } from './catalogo.ts';
 import { porDono } from './dono.ts';
 import { migrar } from './migrar.ts';
 
+// a Vercel também publica testes de outras branches; esses não mexem nas tabelas de verdade
+if (process.env.VERCEL_ENV === 'preview') { console.log('Estrutura: publicação de teste, nada mudou'); process.exit(0); }
+
 const banco = criarBanco(urlDoBanco());
 try {
   const novas = await migrar(banco);

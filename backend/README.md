@@ -45,7 +45,7 @@ banco/
   003-publicacao.sql  contagem dos limites e permissões no Supabase
   catalogo.json       dados iniciais, gravados só em banco vazio
 index.ts              a entrada da Vercel: uma função que atende cada pedido, sem abrir porta
-vercel.json           região, comando de publicação e só a main publica
+vercel.json           região e comando de publicação
 src/
   servidor.ts         liga tudo e abre a porta, fora da Vercel
   aplicacao.ts        monta as rotas, os erros e os limites

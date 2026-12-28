@@ -98,6 +98,7 @@ Antes de passar o endereço a clientes, troque o conteúdo de amostra e escreva 
 | "Falta DATABASE_URL", "CHAVE_DO_SITE" ou "API_URL"          | No projeto, abra **Settings**, **Environment Variables**, e importe o `.env.vercel` dele. Depois, em **Deployments**, faça um **Redeploy** |
 | "O back end não respondeu" ou "respondeu 401", ao gerar o site | `API_URL` está errado. Confira se é o endereço curto do servidor              |
 | "O site e o servidor estão com chaves diferentes"          | Cole nos dois projetos o mesmo `CHAVE_DO_SITE` e faça um **Redeploy** nos dois    |
+| O push não aparece em **Deployments**                      | Veja em **Settings**, **Activity**. Se disser "canceled: ignored build step", há uma regra cancelando: em **Build and Deployment**, deixe **Ignored Build Step** em **Automatic** |
 | O `/saude` fica carregando e não responde                  | O servidor travou ao ligar. Na pasta `backend`, rode `npm run teste`: um dos testes liga o servidor do jeito da Vercel |
 | O site abre, mas a agenda não carrega                      | Veja no Supabase se o projeto está pausado, e na Vercel, em **Logs** do servidor  |
 
