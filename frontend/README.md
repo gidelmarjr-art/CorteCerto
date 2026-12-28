@@ -65,9 +65,11 @@ Com tudo ligado, apague `src/lib/agenda.ts`.
 
 ## Entrada e cabeçalho
 
-- **Entrada (2,5 s):** a marca aparece e some, a tesoura corta a cortina de baixo para cima em um golpe só e as metades abrem. O corte passa no eixo do poste, e as letras saem de trás dele. Os tempos são as constantes no alto de `src/components/secoes/Abertura.tsx` (`SURGE`, `SOME`, `CORTA`, `ABRE`, `PASSOU` e `FIM`, em segundos).
+- **Entrada (2,5 s):** a marca aparece e some, a tesoura corta a cortina de baixo para cima em um golpe só e as metades abrem. As letras saem de trás dos postes. Os tempos são as constantes no alto de `src/components/secoes/Abertura.tsx` (`SURGE`, `SOME`, `CORTA`, `ABRE`, `PASSOU` e `FIM`, em segundos).
 - **Quando ela não aparece:** com "reduzir movimento" ligado, em links para uma seção (`/#agenda`) e ao voltar de outra página do site. Rolar, tocar ou teclar acelera a entrada.
-- **Poste:** `src/components/ui/Poste.tsx` é a haste dos dois "T" de CORTE CERTO. Ele gira devagar, acelera ao descer a página e inverte ao subir. A velocidade normal é `CALMO`, em voltas por segundo. Com "reduzir movimento" ligado, fica parado.
+- **Rolagem:** a tela fica presa enquanto CORTE sai para a esquerda e CERTO para a direita, cada um com a sua metade do fundo. Atrás aparece "Hora marcada é hora cumprida". O comprimento é a `height` de `.abertura` em `globals.css`; `SAI`, em `Abertura.tsx`, é a parte dela em que as metades andam.
+- **Postes:** `src/components/ui/Poste.tsx` é a haste do "T" de cada palavra. Eles giram devagar em sentidos opostos, aceleram ao descer a página e invertem ao subir. A velocidade normal é `CALMO`, em voltas por segundo.
+- **Com "reduzir movimento" ligado:** os postes ficam parados, nada fica preso na rolagem e a frase vira uma faixa azul logo abaixo.
 - **Cabeçalho:** `src/components/layout/Topo.tsx` fica sempre fixo e vira uma barra compacta ao descer. As medidas estão em `globals.css`, na parte "Topo".
 
 ## Trocar o conteúdo

@@ -119,28 +119,38 @@
     body:has(.cortina[data-abriu]) .topo { animation: desce 800ms var(--ease-barra) backwards; }
   }
 
-  /* ---------- Abertura ---------- o nome em duas linhas presas ao eixo do poste, que é a haste dos dois T.
-     Medidas da letra em em: até o centro do T vão 2,3; do centro ao fim do O, 1. A letra também é limitada pela altura,
-     para as pontas do poste ficarem acima e abaixo das duas linhas. components/secoes/Abertura.tsx move a entrada */
+  /* ---------- Abertura ---------- o nome em diagonal, cada T com o seu poste no lugar da haste.
+     Medidas da letra em em: da margem ao centro do T de CORTE vão 2,3; do centro do T ao fim de CERTO, 1; a palavra tem 3,3.
+     A letra também é limitada pela altura: 2,54 é a soma das duas linhas, do vão e das pontas dos postes.
+     components/secoes/Abertura.tsx move a entrada e a rolagem */
   .abertura {
-    --tela: max(100svh, 560px); --eixo: 50%; --meio: calc(var(--tela) / 2 + 31px); --grosso: 0.365em; --alto: min(var(--tela) - 108px, 2.75em);
-    --letra: min(calc((50vw - var(--spacing-margem)) / 2.3), calc((var(--tela) - 108px) / 2.29));
-    position: relative; height: var(--tela); overflow: clip; background: var(--color-tinta); color: #fff;
+    --tela: max(100svh, 560px); --meio: calc(var(--tela) / 2 + 31px); --letra: min(22vw, calc((var(--tela) - 107px) / 2.54)); --x1: calc(var(--spacing-margem) + 2.3 * var(--letra)); --x2: calc(100% - var(--spacing-margem) - var(--letra));
+    --vao: 0.42em; --grosso: 0.3em; --ponta: calc(1.19 * var(--grosso)); --fora: clamp(0px, calc((var(--tela) - 107px - 2.54 * var(--letra)) / 2), calc(0.3 * var(--letra)));
+    --text-lead: clamp(1.0625rem, 1.5vw, 1.5rem);
+    position: relative; background: var(--color-azul);
   }
-  .abertura h1 { position: absolute; inset: 0; margin: 0; pointer-events: none; font-size: var(--letra); line-height: 0.72; letter-spacing: -0.035em; text-transform: uppercase; }
-  .linha { position: absolute; left: var(--eixo); height: 0.72em; white-space: nowrap; }
-  .linha-1 { bottom: calc(100% - var(--meio) + 0.06em); }
-  .linha-2 { top: calc(var(--meio) + 0.06em); }
+  .palco { position: relative; }
+  .vista { position: relative; z-index: 1; height: var(--tela); overflow: clip; color: #fff; }
+  .fundo-1, .fundo-2 { position: absolute; left: 0; right: 0; background: var(--color-tinta); }
+  .fundo-1 { top: 0; height: calc(var(--meio) + 1px); }
+  .fundo-2 { top: var(--meio); bottom: 0; }
+  .grupo { position: absolute; inset: 0; pointer-events: none; }
+  .linha { position: absolute; height: 0.72em; white-space: nowrap; font: 700 var(--letra) / 0.72 var(--font-titulo); letter-spacing: -0.035em; text-transform: uppercase; }
+  .linha-1 { left: var(--x1); top: calc(var(--meio) - var(--vao) / 2 - 0.711em); }
+  .linha-2 { left: var(--x2); top: calc(var(--meio) + var(--vao) / 2 - 0.008em); }
   .lado { position: absolute; top: 0; }
   .lado > span, .te { display: block; will-change: transform; }
   .esq { right: 0; padding-right: 0.3105em; clip-path: inset(-0.2em 0 -0.2em -0.2em); }
   .dir { left: 0; padding-left: 0.2755em; clip-path: inset(-0.2em -0.2em -0.2em 0); }
   .te { position: absolute; left: -0.2905em; top: 0.008em; width: 0.581em; height: 0.126em; background: currentColor; }
-  .canto-1, .canto-2 { position: absolute; left: calc(var(--eixo) + var(--letra) + clamp(32px, 4vw, 64px)); right: var(--spacing-margem); max-width: 23rem; }
-  .canto-1 { text-wrap: pretty; top: calc(var(--meio) - 0.79 * var(--letra)); }
-  .canto-2 { bottom: calc(100% - var(--meio) - 0.77 * var(--letra)); }
+  .canto-1, .canto-2 { position: absolute; pointer-events: auto; }
+  .canto-1 { right: var(--spacing-margem); top: calc(var(--meio) - 0.93 * var(--letra)); width: min(23rem, calc(100% - 2 * var(--spacing-margem) - 3.3 * var(--letra) - clamp(24px, 3.4vw, 56px))); text-wrap: balance; }
+  .canto-2 { left: var(--spacing-margem); bottom: calc(100% - var(--tela) + max(28px, 4.5svh)); width: min(23rem, calc(100% - 2 * var(--spacing-margem) - 3.2 * var(--letra) - 24px)); }
+  .so-estreito { display: none; }
   /* o poste: as faixas deslizam dentro do cano e a imagem põe por cima o metal, a sombra e o brilho; só o meio dela estica */
-  .poste { position: absolute; left: var(--eixo); top: var(--meio); width: var(--grosso); height: var(--alto); font-size: var(--letra); transform: translate(-50%, -50%); pointer-events: none; }
+  .poste { position: absolute; width: var(--grosso); height: calc(0.703em + 2 * var(--ponta) + var(--fora)); margin-left: calc(var(--grosso) / -2); font-size: var(--letra); }
+  .poste-1 { left: var(--x1); top: calc(var(--meio) - var(--vao) / 2 - 0.703em - var(--fora) - var(--ponta)); }
+  .poste-2 { left: var(--x2); top: calc(var(--meio) + var(--vao) / 2 - var(--ponta)); }
   .poste-cano { position: absolute; inset: calc(1.15 * var(--grosso)) 14.9%; overflow: clip; background: #fafbfc; }
   .poste-cano svg { display: block; width: 100%; height: auto; will-change: transform; }
   .poste-luz { position: absolute; inset: 0; border: 0 solid transparent; border-image: url('/img/poste.webp') 724 0 722 fill / calc(1.5083 * var(--grosso)) 0 calc(1.5042 * var(--grosso)); }
@@ -161,27 +171,38 @@
   .selo .marca-traco { animation: none; stroke-dashoffset: var(--risca); }
   .selo .letra { display: inline-block; overflow: clip; overflow-clip-margin: 0.02em; }
   .selo .letra > span { display: inline-block; transform: translateY(112%); }
-  @media (max-width: 1200px) { .so-largo { display: none; } }
-  @media (max-width: 1200px) and (min-aspect-ratio: 1/1) { .abertura { --text-lead: 1.125rem; } }
-  /* janela baixa: poste mais fino, para a letra perder menos tamanho */
-  @media (min-aspect-ratio: 9/5) { .abertura { --grosso: 0.3em; --letra: min(calc((50vw - var(--spacing-margem)) / 2.3), calc((var(--tela) - 108px) / 2.13)); } }
-  /* celular deitado */
-  @media (max-width: 900px) and (min-aspect-ratio: 1/1) {
-    .abertura { --tela: max(100svh, 440px); --text-lead: 1rem; --letra: min(calc((50vw - var(--spacing-margem)) / 2.6), calc((var(--tela) - 108px) / 2.13)); }
-    .canto-1, .canto-2 { left: calc(var(--eixo) + var(--letra) + 20px); }
+  /* atrás das metades: a frase que a rolagem descobre. Sem a rolagem presa, é só a faixa azul seguinte */
+  .promessa { padding: var(--spacing-secao) var(--spacing-margem); background: var(--color-azul); text-align: center; }
+  .promessa h2 span { display: block; }
+  .promessa p { max-width: 36rem; margin: 28px auto 0; }
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .abertura { height: 235svh; }
+    .palco { position: sticky; top: 0; height: max(100lvh, var(--tela)); overflow: clip; }
+    .vista { position: absolute; inset: 0; height: auto; overflow: visible; }
+    .promessa { position: absolute; inset: var(--meio) 0 auto; padding-block: 0; background: none; }
+    .promessa h2 { margin-top: -1lh; font-size: min(11.4vw, 20svh); }
+    .fundo-1, .fundo-2, .grupo, .promessa h2 span { will-change: transform; }
   }
-  @media (max-width: 740px) and (min-aspect-ratio: 1/1) { .canto-1 { display: none; } }
-  /* em pé: a frase em cima, o nome de margem a margem e a vaga embaixo; o poste ocupa o que sobra entre o topo e a vaga */
+  @media (max-width: 1200px) and (min-aspect-ratio: 1/1) { .abertura { --letra: min(20.5vw, calc((var(--tela) - 107px) / 2.54)); } }
+  /* janela baixa: texto menor, para caber ao lado de CORTE */
+  @media (min-aspect-ratio: 9/5) { .abertura { --text-lead: clamp(1rem, 1.35vw, 1.5rem); } }
+  @media (max-width: 1000px) {
+    .so-largo { display: none; }
+    .so-estreito { display: inline; }
+  }
+  /* celular deitado */
+  @media (max-width: 900px) and (min-aspect-ratio: 1/1) { .abertura { --tela: max(100svh, 400px); --text-lead: 1rem; } }
+  /* em pé: a frase em cima, à esquerda do primeiro poste, e a vaga embaixo, de margem a margem */
   @media (max-width: 1000px) and (max-aspect-ratio: 1/1) {
     .abertura {
-      --letra: min(calc((100vw - 2 * var(--spacing-margem)) / 3.3), calc((var(--tela) - 252px) / 2.68)); --eixo: calc(var(--spacing-margem) + 2.3 * var(--letra));
-      --meio: max(0.44 * var(--tela), 226px + 0.79 * var(--letra)); --grosso: 0.53em; --alto: min(2 * var(--meio) - 184px, 2 * (var(--tela) - 160px - var(--meio)), 5.4em);
+      --letra: min(calc((100vw - 2 * var(--spacing-margem)) * 0.265), calc((var(--tela) / 2 - 90px) / 1.75)); --meio: calc(0.5 * var(--tela)); --grosso: 0.36em; --vao: 0.5em; --text-lead: clamp(1.1875rem, 1.05rem + 0.55vw, 1.5rem); --fora: clamp(0px, calc((var(--tela) - 560px) * 0.2), calc(0.35 * var(--letra)));
     }
     .tesoura { width: 148vw; }
     .selo { font-size: min(12.6vw, 6.5rem); }
-    .canto-1 { left: var(--spacing-margem); right: auto; top: 84px; width: calc(2.03 * var(--letra) - 12px); max-width: 25rem; }
-    .canto-2 { left: var(--spacing-margem); right: var(--spacing-margem); bottom: 20px; max-width: none; }
+    .canto-1 { left: var(--spacing-margem); right: auto; top: 84px; width: calc(2.1 * var(--letra) - 12px); }
+    .canto-2 { right: var(--spacing-margem); bottom: calc(100% - var(--tela) + 20px); width: auto; }
   }
+  @media (max-width: 380px) and (max-aspect-ratio: 1/1) { .abertura { --text-lead: 1.0625rem; } }
 
   /* ---------- Serviços ---------- a linha ativa abre, fica azul e a ferramenta entra deslizando */
   .servico { border-radius: var(--radius-painel); transition: background-color 260ms ease, color 200ms ease; }

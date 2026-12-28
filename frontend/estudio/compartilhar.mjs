@@ -22,7 +22,7 @@ try {
   const { errorText } = await manda('Page.navigate', { url });
   if (errorText) throw new Error(`${url}: ${errorText}`);
   await espera(5000); // a entrada (logo e cortina) leva cerca de 2,5 s
-  await manda('Runtime.evaluate', { expression: `document.head.insertAdjacentHTML('beforeend','<style>.topo,.canto-1,.canto-2,nextjs-portal{display:none!important}.abertura{--letra:300px!important;--eixo:795px!important;--meio:50%!important;--alto:596px!important}::-webkit-scrollbar{display:none}</style>')` });
+  await manda('Runtime.evaluate', { expression: `document.head.insertAdjacentHTML('beforeend','<style>.topo,.canto-1,.canto-2,nextjs-portal{display:none!important}.abertura{--letra:236px!important;--meio:315px!important;--fora:0px!important}::-webkit-scrollbar{display:none}</style>')` });
   await espera(300);
   const { data } = await manda('Page.captureScreenshot', { format: 'png' });
   const i = await sharp(Buffer.from(data, 'base64')).resize(1200, 630).jpeg({ quality: 86, mozjpeg: true }).toFile(join(import.meta.dirname, '..', 'public', 'img', 'compartilhar.jpg'));
