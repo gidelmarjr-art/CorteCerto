@@ -2,10 +2,11 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { buscarVagas, criarAgendamento, ouvirAgenda } from '@/lib/api';
-import { barbeiros, diasAbertos, servicos } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
+import { mascaraTelefone } from '@/lib/contato';
 import { agora, dataLonga, diaDaSemana, ehData, expediente, falaDia, falaDuracao, falaHora, mesCurto, nomeDoDia, numeroDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
-import { esvaziar, listar, separar, useSacola } from '@/lib/sacola';
-import { ErroApi, type Agendamento, type Vagas } from '@/lib/tipos';
+import { esvaziar, separar, useSacola } from '@/lib/sacola';
+import { ErroApi, type Reserva, type Vagas } from '@/lib/tipos';
 import { Calendario } from './Calendario';
 import { Confirmado } from './Confirmado';
 import { Opcoes } from './Opcoes';
@@ -13,13 +14,8 @@ import { Opcoes } from './Opcoes';
 const QUALQUER = 'qualquer';
 const TURNOS = [['Manhã', 0, 720], ['Tarde', 720, 1080], ['Noite', 1080, 1440]] as const;
 
-const mascara = (t: string) => {
-  const d = t.replace(/\D/g, '').slice(0, 11), corte = d.length > 10 ? 7 : 6;
-  if (d.length < 3) return d;
-  return `(${d.slice(0, 2)}) ${d.slice(2, corte)}${d.length > corte ? `-${d.slice(corte)}` : ''}`;
-};
-
 export function Agendar() {
+  const { barbeiros, funcionamento, servicos } = useCadastro(), { diasAbertos } = funcionamento;
   const url = useSearchParams();
   const [servicoId, setServico] = useState(() => servicos.find((s) => s.id === url.get('servico'))?.id);
   const [barbeiroId, setBarbeiro] = useState(() => barbeiros.find((b) => b.id === url.get('barbeiro'))?.id ?? QUALQUER);
@@ -33,22 +29,22 @@ export function Agendar() {
   const [observacao, setObservacao] = useState('');
   const [erros, setErros] = useState<{ servico?: string; hora?: string; nome?: string; telefone?: string; geral?: string }>({});
   const [enviando, setEnviando] = useState(false);
-  const [feito, setFeito] = useState<Agendamento>();
+  const [feito, setFeito] = useState<Reserva>();
   const { itens: separados, total: totalSeparado } = useSacola();
   const pedido = useRef(0), secaoServico = useRef<HTMLElement>(null), secaoHora = useRef<HTMLElement>(null), painelDia = useRef<HTMLDivElement>(null), campoNome = useRef<HTMLInputElement>(null), campoTel = useRef<HTMLInputElement>(null);
 
   const servico = servicos.find((s) => s.id === servicoId), barbeiro = barbeiros.find((b) => b.id === barbeiroId);
   const chave = `${barbeiroId}|${servicoId ?? ''}`, livresPorDia = vagas?.chave === chave ? vagas.v : undefined, doDia = livresPorDia && (livresPorDia[data] ?? {});
-  const aberto = useCallback((d: string) => !!expediente(d) && barbeiro?.folga !== diaDaSemana(d), [barbeiro]);
-  const dias = useMemo(() => (hoje ? Array.from({ length: diasAbertos + 1 }, (_, i) => somaDias(hoje, i)) : []), [hoje]);
+  const aberto = useCallback((d: string) => !!expediente(d, funcionamento) && barbeiro?.folga !== diaDaSemana(d), [barbeiro, funcionamento]);
+  const dias = useMemo(() => (hoje ? Array.from({ length: diasAbertos + 1 }, (_, i) => somaDias(hoje, i)) : []), [diasAbertos, hoje]);
 
   // o dia vem do link ou é o primeiro em que ainda dá para ser atendido
   useEffect(() => {
     const { data: h, min } = agora(), pedida = url.get('data');
     setHoje(h);
     const lista = Array.from({ length: diasAbertos + 1 }, (_, i) => somaDias(h, i));
-    setData(ehData(pedida) && lista.includes(pedida) && expediente(pedida) ? pedida : lista.find((d) => { const f = expediente(d); return f && (d !== h || min < f[1] - 60); }) ?? h);
-  }, [url]);
+    setData(ehData(pedida) && lista.includes(pedida) && expediente(pedida, funcionamento) ? pedida : lista.find((d) => { const f = expediente(d, funcionamento); return f && (d !== h || min < f[1] - 60); }) ?? h);
+  }, [diasAbertos, funcionamento, url]);
 
   // folga do barbeiro escolhido: passa para o próximo dia dele
   useEffect(() => {
@@ -94,7 +90,7 @@ export function Agendar() {
     if (!servico || !hora || !quem) return;
     setEnviando(true);
     try {
-      setFeito(await criarAgendamento({ barbeiroId: quem, servicoId: servico.id, cliente: nome, telefone, observacao: [separados.length && `Separar: ${listar(separados)} (${reais(totalSeparado)}).`, observacao.trim()].filter(Boolean).join(' ') || undefined, inicio: `${data}T${hora}` }));
+      setFeito(await criarAgendamento({ barbeiroId: quem, servicoId: servico.id, cliente: nome, telefone, observacao: observacao.trim() || undefined, produtos: separados.map((i) => ({ id: i.produto.id, quantidade: i.quantos })), inicio: `${data}T${hora}` }));
       esvaziar();
       scrollTo({ top: 0, behavior: 'instant' });
     } catch (x) {
@@ -103,7 +99,7 @@ export function Agendar() {
     } finally { setEnviando(false); }
   };
 
-  if (feito) return <Confirmado agendamento={feito} aoRecomecar={() => { setFeito(undefined); setHora(undefined); setAviso(''); }} />;
+  if (feito) return <Confirmado reserva={feito} aoRecomecar={() => { setFeito(undefined); setHora(undefined); setAviso(''); }} />;
 
   const quemAtende = barbeiros.find((b) => b.id === (hora && doDia?.[hora])) ?? barbeiro;
   const min = paraMin(hora), quando = data && min !== undefined ? `${falaDia(data)}, ${numeroDoDia(data)} de ${mesCurto(data)}` : undefined;
@@ -173,7 +169,7 @@ export function Agendar() {
             </div>
             <div>
               <label htmlFor="telefone" className="mb-2 block font-semibold">WhatsApp</label>
-              <input ref={campoTel} id="telefone" className="campo tabular-nums" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(00) 00000-0000" value={telefone} onChange={(e) => setTelefone(mascara(e.target.value))} aria-invalid={!!erros.telefone} aria-describedby={erros.telefone ? 'erro-telefone' : undefined} />
+              <input ref={campoTel} id="telefone" className="campo tabular-nums" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(00) 00000-0000" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} aria-invalid={!!erros.telefone} aria-describedby={erros.telefone ? 'erro-telefone' : undefined} />
               {erros.telefone && <p id="erro-telefone" className="mt-2 font-semibold text-erro">{erros.telefone}</p>}
             </div>
             <div className="sm:max-lg:col-span-2">

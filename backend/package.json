@@ -1,0 +1,33 @@
+{
+  "name": "cortecerto-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "banco": "docker compose up -d --wait",
+    "preparar": "npm run banco && node --env-file-if-exists=.env src/tarefas/preparar.ts",
+    "exemplos": "node --env-file-if-exists=.env src/tarefas/exemplos.ts",
+    "dev": "node --watch --env-file-if-exists=.env src/servidor.ts",
+    "start": "node --env-file-if-exists=.env src/servidor.ts",
+    "teste": "node --env-file-if-exists=.env --test testes/*.teste.ts",
+    "tipos": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.1",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@fastify/type-provider-typebox": "^6.3.1",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1",
+    "typebox": "^1.4.13"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}

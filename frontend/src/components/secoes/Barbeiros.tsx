@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Entra } from '@/components/ui/Movimento';
-import { barbeiros } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { linkVaga, primeiraVaga, quandoVaga, type Vaga } from '@/lib/proximo';
 import { nomeDoDia } from '@/lib/tempo';
 
@@ -12,10 +12,11 @@ const FUNDO = ['sobre-azul bg-azul', 'bg-gelo2', 'bg-white', 'sobre-azul bg-azul
 
 /** O cartaz de cortes da parede: um busto por barbeiro, com o corte que é a marca de cada um. */
 export function Barbeiros() {
+  const { barbeiros } = useCadastro();
   const [vagas, setVagas] = useState<Record<string, Vaga | undefined>>();
   useEffect(() => {
     let vivo = true;
-    Promise.all(barbeiros.map(async (b) => [b.id, await primeiraVaga(b.id)] as const)).then((v) => { if (vivo) setVagas(Object.fromEntries(v)); }).catch(() => {});
+    Promise.all(barbeiros.map(async (b) => [b.id, await primeiraVaga(barbeiros, b.id)] as const)).then((v) => { if (vivo) setVagas(Object.fromEntries(v)); }).catch(() => {});
     return () => { vivo = false; };
   }, []);
   return (

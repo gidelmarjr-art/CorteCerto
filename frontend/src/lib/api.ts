@@ -1,38 +1,36 @@
-/* Por aqui as telas consultam e gravam agendamentos. Cada função é uma rota do backend que vem depois:
-   para ligar, troque o corpo por fetch e mantenha os nomes e os tipos.
-   Serviços e barbeiros as telas ainda leem direto de dados.ts. */
-import * as agenda from './agenda';
-import { barbeiros, servicos, type Barbeiro, type Servico } from './dados';
-import type { Agendamento, Horario, NovoAgendamento, Status, Vagas } from './tipos';
+/* Por aqui as telas consultam e gravam agendamentos. Cada função é uma rota do back end, repassada pelo site em /api.
+   Serviços, barbeiros, produtos e horário da casa vêm antes, em lib/cadastro.ts. */
+import { ErroApi, type Agendamento, type Horario, type NovoAgendamento, type Reserva, type Status, type Vagas } from './tipos';
 
-/** O tempo de uma ida ao servidor, para as telas de carregamento serem usadas desde já. */
-const viagem = () => new Promise((ok) => setTimeout(ok, 160));
+async function pedir<T>(rota: string, metodo = 'GET', corpo?: object): Promise<T> {
+  let r: Response;
+  try { r = await fetch(`/api${rota}`, { method: metodo, cache: 'no-store', ...(corpo && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }) }); }
+  catch { throw new ErroApi(0, 'Sem conexão com a barbearia. Confira a internet e tente de novo.'); }
+  if (r.status === 204) return undefined as T;
+  const dados: unknown = await r.json().catch(() => undefined);
+  if (r.ok) return dados as T;
+  const { erro } = (dados ?? {}) as { erro?: string };
+  throw new ErroApi(r.status, erro ?? 'Algo deu errado do nosso lado. Tente de novo em instantes.');
+}
+const filtros = (f: Record<string, string | undefined>) => { const p = new URLSearchParams(Object.entries(f).filter((x): x is [string, string] => !!x[1])).toString(); return p && `?${p}`; };
 
-/** GET /servicos */
-export async function listarServicos(): Promise<readonly Servico[]> { await viagem(); return servicos; }
+export const buscarHorarios = (barbeiroId: string, data: string, servico?: string) => pedir<Horario[]>(`/barbeiros/${barbeiroId}/horarios${filtros({ data, servico })}`);
+/** O calendário inteiro em um pedido só: o que está livre em cada dia aberto. Sem barbeiro, o back end escolhe quem atende em cada hora. */
+export const buscarVagas = (servico?: string, barbeiro?: string) => pedir<Vagas>(`/vagas${filtros({ servico, barbeiro })}`);
+/** Responde 409 se o horário foi preenchido por outra pessoa. */
+export const criarAgendamento = (novo: NovoAgendamento) => pedir<Reserva>('/agendamentos', 'POST', novo);
+export const cancelarReserva = ({ id, codigo }: Reserva) => pedir<void>(`/agendamentos/${id}/cancelar`, 'POST', { codigo });
 
-/** GET /barbeiros */
-export async function listarBarbeiros(): Promise<readonly Barbeiro[]> { await viagem(); return barbeiros; }
+/* Só para quem entrou no painel. Sem sessão, respondem 401. */
+export const listarAgendamentos = (barbeiroId: string, data: string) => pedir<Agendamento[]>(`/agendamentos/${barbeiroId}${filtros({ data })}`);
+export const mudarStatus = (id: string, status: Status) => pedir<void>(`/agendamentos/${id}`, 'PATCH', { status });
+export const quemEntrou = () => pedir<{ email: string }>('/sessao');
+export const entrar = (email: string, senha: string) => pedir<{ email: string }>('/sessao', 'POST', { email, senha });
+export const sair = () => pedir<void>('/sessao', 'DELETE');
 
-/** GET /barbeiros/{id}/horarios?data=2026-12-28&servico=degrade */
-export async function buscarHorarios(barbeiroId: string, data: string, servicoId?: string): Promise<Horario[]> { await viagem(); return agenda.horariosDe(barbeiroId, data, servicoId); }
-
-/** GET /vagas?servico=degrade&barbeiro=rafa. O calendário inteiro em um pedido só: o que está livre em cada dia aberto.
-    Sem barbeiro, o backend escolhe quem atende em cada hora. */
-export async function buscarVagas(servicoId?: string, barbeiroId?: string): Promise<Vagas> { await viagem(); return agenda.vagas(servicoId, barbeiroId); }
-
-/** POST /agendamentos. Responde 409 se o horário foi preenchido por outra pessoa. */
-export async function criarAgendamento(novo: NovoAgendamento): Promise<Agendamento> { await viagem(); return agenda.criar(novo); }
-
-/** GET /agendamentos/{barbeiro_id}?data=2026-12-28 */
-export async function listarAgendamentos(barbeiroId: string, data: string): Promise<Agendamento[]> { await viagem(); return agenda.agendamentos(barbeiroId, data); }
-
-/** PATCH /agendamentos/{id} */
-export async function mudarStatus(id: string, status: Status): Promise<void> { await viagem(); agenda.mudar(id, status); }
-
-/** Avisa quando a agenda muda em outra aba. Com o backend, vira uma nova consulta de tempos em tempos. */
+/** Chama de novo de meio em meio minuto e quando a pessoa volta para a aba: outra pessoa pode ter reservado. */
 export function ouvirAgenda(avisar: () => void) {
-  const f = (e: StorageEvent) => { if (e.key === agenda.CHAVE) avisar(); };
-  addEventListener('storage', f);
-  return () => removeEventListener('storage', f);
+  const f = () => { if (document.visibilityState === 'visible') avisar(); }, id = setInterval(f, 30_000);
+  document.addEventListener('visibilitychange', f);
+  return () => { clearInterval(id); document.removeEventListener('visibilitychange', f); };
 }

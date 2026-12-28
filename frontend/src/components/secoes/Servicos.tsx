@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Entra } from '@/components/ui/Movimento';
-import { servicos } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { falaDuracao, reais } from '@/lib/tempo';
 
 /** Medidas de cada foto e o quanto ela deita na linha. */
@@ -10,6 +10,7 @@ const FOTO = { maquina: [1500, 511, -6], tesoura: [1500, 641, -8], navalha: [150
 
 /** O cardápio: a linha escolhida abre e mostra a ferramenta daquele serviço. */
 export function Servicos() {
+  const { servicos } = useCadastro();
   const [ativo, setAtivo] = useState<string>(servicos[0]?.id ?? '');
   return (
     <section id="servicos" className="escuro bg-tinta px-margem py-secao text-white" data-fundo="escuro">

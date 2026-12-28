@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Entra } from '@/components/ui/Movimento';
 import { buscarHorarios, ouvirAgenda } from '@/lib/api';
-import { barbeiros } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { linkVaga } from '@/lib/proximo';
 import { agora, diaDaSemana, expediente, falaDia, falaHora, nomeDoDia, numeroDoDia, paraMin, somaDias } from '@/lib/tempo';
 import type { Horario } from '@/lib/tipos';
@@ -12,6 +12,7 @@ type Grade = Record<string, Horario[]>;
 
 /** A agenda de verdade, na página: cada vaga leva direto para a reserva. */
 export function Agenda() {
+  const { barbeiros, funcionamento } = useCadastro();
   const [dias, setDias] = useState<string[]>([]);
   const [dia, setDia] = useState('');
   const [grade, setGrade] = useState<{ dia: string; g: Grade }>();
@@ -21,10 +22,10 @@ export function Agenda() {
   // os próximos seis dias em que a casa abre; hoje sai da lista quando já não há vaga
   useEffect(() => {
     const { data, min } = agora(), lista: string[] = [];
-    for (let i = 0; lista.length < 6 && i < 14; i++) { const d = somaDias(data, i), f = expediente(d); if (f && (i > 0 || min < f[1] - 60)) lista.push(d); }
+    for (let i = 0; lista.length < 6 && i < 14; i++) { const d = somaDias(data, i), f = expediente(d, funcionamento); if (f && (i > 0 || min < f[1] - 60)) lista.push(d); }
     setDias(lista);
     setDia(lista[0] ?? '');
-  }, []);
+  }, [funcionamento]);
 
   useEffect(() => {
     if (!dia) return;
@@ -37,7 +38,7 @@ export function Agenda() {
     };
     ler();
     return ouvirAgenda(ler);
-  }, [dia]);
+  }, [barbeiros, dia]);
 
   const pronta = grade?.dia === dia ? grade.g : undefined;
   return (
@@ -54,7 +55,7 @@ export function Agenda() {
         ))}
       </div>
       <div aria-live="polite" className="sr-only">{pronta && `Horários de ${falaDia(dia)} carregados.`}</div>
-      {erro && <p role="alert" className="mt-8 font-semibold text-erro">Não deu para carregar a agenda. Atualize a página para tentar de novo.</p>}
+      {erro && <p role="alert" className="mt-8 font-semibold text-erro">Não deu para carregar a agenda. Vamos tentar de novo em instantes.</p>}
       <ul className="mt-10 grid gap-3">
         {barbeiros.map((b, i) => {
           const hs = pronta?.[b.id], livres = hs?.filter((h) => h.livre).length ?? 0, folga = !!dia && diaDaSemana(dia) === b.folga;

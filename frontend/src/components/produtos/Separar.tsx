@@ -1,6 +1,6 @@
 'use client';
 import { useRef } from 'react';
-import type { Produto } from '@/lib/dados';
+import type { Produto } from '@/lib/tipos';
 import { separar, useSacola } from '@/lib/sacola';
 
 /** "Separar" vira um contador depois do primeiro toque, sem mudar de tamanho. */

@@ -1,49 +1,93 @@
 # CorteCerto: back end
 
-> [!NOTE]
-> Ainda não há código aqui. Este arquivo reúne o que o site já espera do back end, para servir de base quando a linguagem e o banco forem escolhidos.
+As rotas e o banco da barbearia: cadastros, horários livres, reservas e o acesso do dono. A visão geral do projeto está no [README da raiz](../README.md).
 
-## Dados
+## Rodar
 
-| Tabela         | Campos pedidos                                 | O site também usa                                          |
-| -------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| `barbeiros`    | nome, especialidade                            | corte de destaque, dia de folga, início do almoço          |
-| `servicos`     | nome, duração (minutos), preço                 | frase, imagem da ferramenta                                |
-| `produtos`     | nome, medida, preço                            | frase, modo de usar, tipos de fio, foto                    |
-| `agendamentos` | cliente, barbeiro, serviço, data e hora, status | telefone, observação                                       |
+É preciso ter o [Node.js 24](https://nodejs.org) ou mais novo e o [Docker](https://www.docker.com) aberto. Dentro desta pasta:
 
-Os horários disponíveis não precisam de tabela. Eles saem do horário de funcionamento, da folga, do almoço, da duração do serviço e do que já está agendado. As regras de hoje estão em `frontend/src/lib/dados.ts` (valores) e `frontend/src/lib/agenda.ts` (cálculo).
+```bash
+npm install
+cp .env.example .env
+npm run preparar
+npm run dev
+```
+
+Antes do `preparar`, escreva em `DONO_SENHA`, no `.env`, a senha do painel. O servidor abre em `http://localhost:3333`, e `http://localhost:3333/docs` lista todas as rotas, com um botão para testar cada uma.
+
+| Comando             | Uso                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `npm run preparar`  | Sobe o banco, cria as tabelas, grava os dados iniciais e o login do painel            |
+| `npm run dev`       | Desenvolvimento, na porta 3333                                                        |
+| `npm run exemplos`  | Enche a agenda com clientes inventados. `npm run exemplos -- limpar` tira todos       |
+| `npm run teste`     | Testes das regras e das rotas, num banco separado                                     |
+| `npm run tipos`     | Confere os tipos do TypeScript                                                        |
+| `npm start`         | Produção                                                                              |
+
+O `preparar` pode rodar de novo quando quiser: ele não desfaz mudanças no cadastro. Para trocar a senha do painel, mude o `.env` e rode-o outra vez.
+
+## Tecnologias
+
+| Ferramenta                                                                  | Uso                                                        |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Fastify 5](https://fastify.dev) e [TypeScript](https://www.typescriptlang.org) | Rotas. O Node 24 roda o TypeScript direto, sem gerar arquivos |
+| [PostgreSQL 17](https://www.postgresql.org)                                 | Banco, no Docker durante o desenvolvimento                 |
+| [TypeBox](https://github.com/sinclairzx81/typebox)                          | Um formato só para conferir pedidos, tipar o código e montar `/docs` |
+
+## Estrutura
+
+```text
+banco/
+  001-estrutura.sql   as tabelas. Para mudar algo, crie o 002: um arquivo já aplicado não muda
+  catalogo.json       dados iniciais, gravados só em banco vazio
+src/
+  servidor.ts         liga tudo e abre a porta
+  app.ts              monta as rotas, os erros e os limites
+  agenda.ts           o cálculo dos horários livres
+  esquemas.ts         o formato de tudo o que entra e sai
+  rotas/              cadastros, agenda, agendamentos e sessão
+  tarefas/            o que os comandos preparar e exemplos fazem
+testes/
+```
 
 ## Rotas
 
-| Rota                                          | Função no site       | Resposta                                          |
-| --------------------------------------------- | -------------------- | ------------------------------------------------- |
-| `GET /servicos`                               | `listarServicos`     | `Servico[]`                                       |
-| `GET /produtos`                               | ainda lê de `dados.ts` | `Produto[]`                                     |
-| `GET /barbeiros`                              | `listarBarbeiros`    | `Barbeiro[]`                                      |
-| `GET /barbeiros/{id}/horarios?data=&servico=` | `buscarHorarios`     | `{ hora, livre }[]`                               |
-| `GET /vagas?servico=&barbeiro=`               | `buscarVagas`        | `{ data: { hora: barbeiro_id } }`, só o que está livre |
-| `POST /agendamentos`                          | `criarAgendamento`   | o agendamento criado, ou `409` se houver conflito |
-| `GET /agendamentos/{barbeiro_id}?data=`       | `listarAgendamentos` | `Agendamento[]`                                   |
-| `PATCH /agendamentos/{id}`                    | `mudarStatus`        | sem corpo                                         |
+| Rota                                          | Quem usa | Resposta                                                  |
+| --------------------------------------------- | -------- | --------------------------------------------------------- |
+| `GET /servicos`, `/barbeiros`, `/produtos`    | Todos    | As listas do site                                         |
+| `POST`, `PATCH` e `DELETE` nas mesmas rotas   | Dono     | Criar, mudar e tirar                                      |
+| `GET /funcionamento`                          | Todos    | Horário da casa, feriados e regras de reserva             |
+| `GET /barbeiros/{id}/horarios?data=&servico=` | Todos    | `{ hora, livre }[]`                                       |
+| `GET /vagas?servico=&barbeiro=`               | Todos    | Tudo o que está livre nos próximos 60 dias                |
+| `POST /agendamentos`                          | Todos    | A reserva e o código para cancelar, ou `409` se já ocuparam |
+| `POST /agendamentos/{id}/cancelar`            | Cliente  | Cancela com o código recebido na reserva                  |
+| `GET /agendamentos/{barbeiro_id}?data=`       | Dono     | A agenda do dia, com nome e telefone                      |
+| `PATCH /agendamentos/{id}`                    | Dono     | Concluir, marcar falta, cancelar ou voltar atrás          |
+| `POST`, `GET` e `DELETE /sessao`              | Dono     | Entrar, conferir e sair                                   |
 
-Os formatos estão em `frontend/src/lib/tipos.ts` e `frontend/src/lib/dados.ts`.
+Todo erro vem como `{ "erro": "mensagem para mostrar" }`.
 
 ## Regras
 
-- **Conflito é sobreposição, não só hora igual:** um corte de 1h às 14h ocupa também as 14h30. Comparar apenas barbeiro e hora de início deixa passar reserva dupla.
-- **Trava:** a checagem de conflito e a gravação ficam na mesma transação. Quem chega depois recebe `409`.
-- **O parâmetro `servico` em `/horarios`:** os serviços duram de 15 minutos a 1h30. Um horário só está livre se o serviço inteiro couber antes do próximo cliente, do almoço ou do fechamento.
-- **A rota `/vagas`:** o calendário precisa de todos os dias abertos de uma vez. Pedir `/horarios` dia por dia e barbeiro por barbeiro daria mais de 200 consultas. Sem `barbeiro`, a resposta traz uma pessoa livre para cada hora.
-- **Produtos separados:** hoje eles chegam como texto no começo de `observacao` ("Separar: 2 Pó modelador (R$ 84)."). Para controlar estoque, crie uma tabela que ligue agendamento, produto e quantidade.
-- **Datas:** `inicio` vai no formato `2026-12-28T14:30`, no horário de Brasília.
-- **Status:** `confirmado`, `concluido`, `faltou` e `cancelado`. Só o cancelado libera o horário.
-- **Acesso:** `GET /agendamentos` mostra nome e telefone de clientes, e `PATCH /agendamentos` altera a agenda. As duas rotas precisam de login. A exceção é o cancelamento feito pelo próprio cliente logo depois de reservar, que precisa de um código só dele.
+- **Dois clientes nunca ficam na mesma cadeira.** São duas proteções. Quem reserva com o mesmo barbeiro entra em fila, dentro de uma transação, e o segundo já encontra a agenda atualizada. Além disso, a restrição `cadeira_ocupada` faz o PostgreSQL recusar qualquer sobreposição, mesmo em algo gravado direto no banco.
+- **Conflito é sobreposição, não só hora igual.** Um corte de 1h às 14h ocupa também as 14h30.
+- **Um horário só está livre se o serviço inteiro couber** antes do próximo cliente, do almoço e do fechamento.
+- **Preço e duração ficam guardados na reserva.** Mudar a tabela de preços não muda o que já foi marcado nem o total dos dias passados.
+- **Tirar não apaga.** O item some do site e continua no histórico. Um barbeiro com horário marcado só sai depois que esses horários forem cancelados ou concluídos.
+- **Tudo no horário de Brasília**, esteja o servidor onde estiver.
 
-## Ordem de construção
+## Segurança
 
-1. Modelagem do banco
-2. Cadastro de barbeiros e serviços
-3. Cálculo dos horários livres
-4. Rota de agendamento, com a trava de conflito
-5. Site consumindo as rotas, em `frontend/src/lib/api.ts`
+- A senha é guardada só como resumo (scrypt), e a sessão fica num cookie que scripts da página não leem. Ela dura 7 dias.
+- São 5 tentativas de login por minuto e 20 reservas a cada 10 minutos por endereço.
+- As tabelas têm a proteção por linha ligada e sem permissões. Assim, a API que o Supabase cria sozinho não mostra nada delas.
+
+## Publicar
+
+Ainda não foi feito nem testado fora do computador. O caminho previsto:
+
+1. Crie um projeto no Supabase e copie o endereço de conexão do banco para `DATABASE_URL`.
+2. Rode `node --env-file=.env src/tarefas/preparar.ts` com esse endereço e uma senha nova em `DONO_SENHA`. O `npm run preparar` também sobe o banco do Docker, que aqui não é preciso.
+3. Publique esta pasta numa hospedagem de Node, com `npm start`, `NODE_ENV=production` e `DATABASE_URL`.
+4. Preencha `PROXIES` com os endereços que repassam os pedidos nessa hospedagem. Sem isso, os limites contam todos os visitantes como um só.
+5. No site, defina `API_URL` com o endereço do servidor e publique de novo.

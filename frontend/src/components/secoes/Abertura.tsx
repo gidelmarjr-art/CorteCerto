@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Marca } from '@/components/ui/Marca';
 import { Poste, giro } from '@/components/ui/Poste';
 import { Relogio, relogio } from '@/components/ui/Relogio';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { falaVaga, linkVaga, primeiraVaga, type Vaga } from '@/lib/proximo';
 
 const limita = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -44,13 +45,14 @@ function Palavra({ n }: { n: 0 | 1 }) {
 }
 
 export function Abertura() {
+  const { barbeiros } = useCadastro();
   const secao = useRef<HTMLElement>(null), palco = useRef<HTMLDivElement>(null);
   const el = useRef<Partial<Record<Peca, HTMLElement | null>>>({});
   const guarda = (k: Peca) => (n: HTMLElement | null) => { el.current[k] = n; };
   const [cortina] = useState(!jaEntrou);
   const [vaga, setVaga] = useState<Vaga | null>();
 
-  useEffect(() => { let vivo = true; primeiraVaga().then((v) => vivo && setVaga(v ?? null)); return () => { vivo = false; }; }, []);
+  useEffect(() => { let vivo = true; primeiraVaga(barbeiros).then((v) => vivo && setVaga(v ?? null), () => vivo && setVaga(null)); return () => { vivo = false; }; }, [barbeiros]);
 
   useEffect(() => {
     const s = palco.current, { cortina: c, m1, m2, selo, tes, a, b } = el.current;

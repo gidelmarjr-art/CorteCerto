@@ -8,7 +8,8 @@ import { reais } from '@/lib/tempo';
 export function Sacola() {
   const { itens, unidades, total } = useSacola();
   if (!unidades) return null;
-  const pedido = linkWhatsApp(`Oi, CorteCerto! Quero separar para retirar: ${listar(itens)}. Total: ${reais(total)}.`);
+  const lista = listar(itens.map((i) => ({ nome: i.produto.nome, quantidade: i.quantos })));
+  const pedido = linkWhatsApp(`Oi, CorteCerto! Quero separar para retirar: ${lista}. Total: ${reais(total)}.`);
   return (
     <>
       <div className="h-24 bg-tinta" aria-hidden="true" />
@@ -16,7 +17,7 @@ export function Sacola() {
         <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-x-[clamp(12px,2.4vw,40px)] px-margem py-3 md:py-4">
           <div className="min-w-0 flex-1 leading-tight">
             <p className="font-semibold whitespace-nowrap tabular-nums">{unidades} {unidades > 1 ? 'produtos' : 'produto'}, {reais(total)}</p>
-            <p className="truncate text-peq text-cinza2 max-md:hidden">{listar(itens)}</p>
+            <p className="truncate text-peq text-cinza2 max-md:hidden">{lista}</p>
             <a href={pedido} target="_blank" rel="noreferrer" className="-mb-2 inline-flex min-h-8 items-center text-peq whitespace-nowrap text-azul2 underline underline-offset-4 md:hidden">Pedir no WhatsApp</a>
           </div>
           <a href={pedido} target="_blank" rel="noreferrer" className="botao botao-2 shrink-0 max-md:hidden">Pedir no WhatsApp</a>

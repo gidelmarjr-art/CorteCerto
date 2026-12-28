@@ -1,11 +1,11 @@
 import { buscarVagas } from './api';
-import { barbeiros, type Barbeiro } from './dados';
 import { falaDia, falaHora, paraMin } from './tempo';
+import type { Barbeiro } from './tipos';
 
 export interface Vaga { barbeiro: Barbeiro; data: string; hora: string }
 
 /** A primeira vaga da casa, ou a de um barbeiro. */
-export async function primeiraVaga(barbeiroId?: string): Promise<Vaga | undefined> {
+export async function primeiraVaga(barbeiros: readonly Barbeiro[], barbeiroId?: string): Promise<Vaga | undefined> {
   for (const [data, dia] of Object.entries(await buscarVagas(undefined, barbeiroId))) {
     const [hora, id] = Object.entries(dia)[0] ?? [], barbeiro = barbeiros.find((b) => b.id === id);
     if (hora && barbeiro) return { barbeiro, data, hora };

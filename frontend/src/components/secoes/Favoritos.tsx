@@ -4,16 +4,16 @@ import { motion } from 'motion/react';
 import { Entra } from '@/components/ui/Movimento';
 import { Separar } from '@/components/produtos/Separar';
 import { Carrossel } from '@/components/produtos/Carrossel';
-import { barbeiros, produtos } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { reais } from '@/lib/tempo';
-
-const FAVORITOS = barbeiros.flatMap((b) => { const produto = produtos.find((p) => p.id === b.favorito.produto); return produto ? [{ b, produto }] : []; });
 
 /** Uma foto só com os quatro favoritos; cada coluna de texto fica embaixo do seu produto. No celular é um carrossel, um por vez. */
 export function Favoritos() {
+  const { barbeiros, produtos } = useCadastro();
+  const favoritos = barbeiros.flatMap((b) => { const produto = produtos.find((p) => p.id === b.favorito.produto); return produto ? [{ b, produto }] : []; });
   return (
     <section id="favoritos" className="overflow-clip md:pt-secao md:pb-[clamp(56px,6vw,96px)]">
-      <Carrossel titulo={<h2 className="carrossel-titulo">O favorito de <br />cada barbeiro</h2>} itens={FAVORITOS.map(({ b, produto }) => ({ produto, frase: `Favorito de ${b.nome}. ${produto.frase}` }))} extra={() => <Link href="/produtos" className="elo-simples">Ver todos os produtos</Link>} />
+      <Carrossel titulo={<h2 className="carrossel-titulo">O favorito de <br />cada barbeiro</h2>} itens={favoritos.map(({ b, produto }) => ({ produto, frase: `Favorito de ${b.nome}. ${produto.frase}` }))} extra={() => <Link href="/produtos" className="elo-simples">Ver todos os produtos</Link>} />
       <Entra className="max-md:hidden grid items-end justify-between gap-x-[clamp(32px,5vw,64px)] gap-y-6 px-margem md:grid-cols-[max-content_minmax(0,24rem)]">
         <h2>O favorito de <br />cada barbeiro</h2>
         <div>
@@ -27,7 +27,7 @@ export function Favoritos() {
               initial={{ transform: 'scale(1.07)' }} whileInView={{ transform: 'scale(1)' }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.4, ease: [0.23, 1, 0.32, 1] }} />
           </div>
           <ul className="grid grid-cols-4">
-            {FAVORITOS.map(({ b, produto: p }, i) => (
+            {favoritos.map(({ b, produto: p }, i) => (
                 <li key={b.id} className="flex flex-col pt-6 pr-[clamp(12px,1.6vw,28px)] pl-margem">
                   <Entra atraso={i * 0.07} className="flex flex-1 flex-col items-start">
                     <h3 className="text-[clamp(1.5rem,2.1vw,2.125rem)] leading-[1.02]">{p.nome}</h3>

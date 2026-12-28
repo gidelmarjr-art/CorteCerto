@@ -4,13 +4,16 @@ import { useState } from 'react';
 import { Opcoes } from '@/components/agendar/Opcoes';
 import { Carrossel } from '@/components/produtos/Carrossel';
 import { Separar } from '@/components/produtos/Separar';
-import { barbeiros, fios, produtos, type Fio } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
+import { fios } from '@/lib/dados';
+import type { Fio } from '@/lib/tipos';
 import { reais } from '@/lib/tempo';
 
 const SAIDA = [0.23, 1, 0.32, 1] as const;
 
 /** A pessoa escolhe a mecha parecida com a dela e a vitrine mostra só o que serve. */
 export function Vitrine() {
+  const { barbeiros, produtos } = useCadastro();
   const [fio, setFio] = useState<Fio | 'todos'>('todos');
   const [uso, setUso] = useState(false);
   const lista = produtos.filter((p) => fio === 'todos' || p.fios.includes(fio)), escolhido = fios.find((f) => f.id === fio), titulo = escolhido ? `${lista.length} produtos para ${escolhido.para}` : 'A linha completa';

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Stack_Sans_Notch, Stack_Sans_Text } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { ComCadastro } from '@/components/ui/Cadastro';
 import { Movimento } from '@/components/ui/Movimento';
+import { carregarCadastro } from '@/lib/cadastro';
 import './globals.css';
 
 const titulo = Stack_Sans_Notch({ subsets: ['latin'], variable: '--fonte-titulo', adjustFontFallback: false });
@@ -15,12 +17,13 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#0b0f12' };
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const cadastro = await carregarCadastro();
   return (
     <html lang="pt-BR" className={`${titulo.variable} ${corpo.variable}`} data-scroll-behavior="smooth">
       <body>
         <a href="#conteudo" className="fixed top-3 left-3 z-60 -translate-y-24 rounded-full bg-azul px-5 py-3 font-semibold text-tinta focus:translate-y-0">Pular para o conteúdo</a>
-        <Movimento>{children}</Movimento>
+        <ComCadastro cadastro={cadastro}><Movimento>{children}</Movimento></ComCadastro>
       </body>
     </html>
   );

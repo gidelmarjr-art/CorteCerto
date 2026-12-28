@@ -1,7 +1,7 @@
 'use client';
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue, type PanInfo } from 'motion/react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Produto } from '@/lib/dados';
+import type { Produto } from '@/lib/tipos';
 import { reais } from '@/lib/tempo';
 import { Separar } from './Separar';
 

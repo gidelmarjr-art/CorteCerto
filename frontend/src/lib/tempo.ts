@@ -1,6 +1,6 @@
 /* Datas como texto "2026-12-28" e horas em minutos desde a meia-noite, sempre no horário de Brasília.
    Assim nada muda de dia por causa do fuso do aparelho de quem agenda. */
-import { fechados, horarios, type Faixa } from './dados';
+import type { Faixa, Funcionamento } from './tipos';
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] as const;
@@ -19,7 +19,7 @@ export const diaDaSemana = (data: string) => utc(data).getUTCDay();
 export const nomeDoDia = (dia: number) => DIAS[dia] ?? '';
 export const numeroDoDia = (data: string) => utc(data).getUTCDate();
 /** Das quantas às quantas a casa abre nessa data; null se não abre. */
-export const expediente = (data: string): Faixa => (fechados.includes(data) ? null : horarios[diaDaSemana(data)] ?? null);
+export const expediente = (data: string, f: Funcionamento): Faixa => (f.fechados.includes(data) ? null : f.horarios[diaDaSemana(data)] ?? null);
 const mes = (data: string) => MESES[utc(data).getUTCMonth()] ?? '';
 export const mesCurto = (data: string) => mes(data).slice(0, 3);
 
@@ -53,18 +53,18 @@ export function falaDia(data: string, hoje = agora().data) {
 }
 export const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR')}`;
 
-export const semana = [1, 2, 3, 4, 5, 6, 0].map((dia) => {
+export const semana = ({ horarios }: Funcionamento) => [1, 2, 3, 4, 5, 6, 0].map((dia) => {
   const f = horarios[dia];
   return { dia, nome: nomeDoDia(dia), texto: f ? `${falaHora(f[0])} às ${falaHora(f[1])}` : 'Fechado' };
 });
 
 /** Situação da casa agora. */
-export function situacao(): { aberto: boolean; texto: string; dia: number } {
-  const { data, min } = agora(), dia = diaDaSemana(data), hoje = expediente(data);
+export function situacao(casa: Funcionamento): { aberto: boolean; texto: string; dia: number } {
+  const { data, min } = agora(), dia = diaDaSemana(data), hoje = expediente(data, casa);
   if (hoje && min >= hoje[0] && min < hoje[1]) return { aberto: true, texto: `Aberto agora, até ${falaHora(hoje[1])}`, dia };
   if (hoje && min < hoje[0]) return { aberto: false, texto: `Fechado agora, abre às ${falaHora(hoje[0])}`, dia };
   for (let i = 1; i <= 7; i++) {
-    const d = somaDias(data, i), f = expediente(d);
+    const d = somaDias(data, i), f = expediente(d, casa);
     if (f) return { aberto: false, texto: `Fechado agora, abre ${falaDia(d, data)} às ${falaHora(f[0])}`, dia };
   }
   return { aberto: false, texto: 'Fechado', dia };

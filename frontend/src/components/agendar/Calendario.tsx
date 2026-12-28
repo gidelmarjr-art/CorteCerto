@@ -1,10 +1,9 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { barbeiros, diasAbertos } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
 import { dataLonga, diaDaSemana, expediente, falaHora, mesCurto, mesDe, nomeDoDia, nomeDoMes, numeroDoDia, paraMin, semanasDoMes, somaDias, somaMeses } from '@/lib/tempo';
 import type { Vagas } from '@/lib/tipos';
 
-const nomeDe = (id: string | undefined) => barbeiros.find((b) => b.id === id)?.nome ?? '';
 const PASSOS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28 };
 
 /** O mês em tela cheia: cada dia mostra a primeira vaga e quantas ainda há. Em telas estreitas, viram pontos. */
@@ -18,6 +17,8 @@ export function Calendario({ hoje, data, vagas, legenda, aberto, aoEscolher }: {
   aberto: (data: string) => boolean;
   aoEscolher: (data: string, clique: boolean) => void;
 }) {
+  const { barbeiros, funcionamento } = useCadastro(), { diasAbertos } = funcionamento;
+  const nomeDe = (id: string | undefined) => barbeiros.find((b) => b.id === id)?.nome ?? '';
   const ultimo = somaDias(hoje, diasAbertos), primeiroMes = mesDe(hoje), ultimoMes = mesDe(ultimo);
   // no fim do mês, a semana atual já aparece no mês seguinte: abre nele, que tem mais dias para escolher
   const vista = (d: string) => { const m = mesDe(somaDias(d, 6 - diaDaSemana(d))); return m > ultimoMes ? ultimoMes : m; };
@@ -80,7 +81,7 @@ export function Calendario({ hoje, data, vagas, legenda, aberto, aoEscolher }: {
           <div key={semana[0]} role="row" className="grid grid-cols-7 border-t border-gelo3">
             {semana.map((d) => {
               const pode = livre(d), horas = Object.keys(vagas?.[d] ?? {}), primeira = horas[0], hora = falaHora(paraMin(primeira) ?? 0), quem = nomeDe(vagas?.[d]?.[primeira ?? '']), n = horas.length, noPrazo = d >= hoje && d <= ultimo;
-              const motivo = !noPrazo ? '' : !expediente(d) ? 'Fechado' : !pode ? 'Folga' : vagas && !n ? 'Lotado' : '';
+              const motivo = !noPrazo ? '' : !expediente(d, funcionamento) ? 'Fechado' : !pode ? 'Folga' : vagas && !n ? 'Lotado' : '';
               const dito = `${dataLonga(d)}${!noPrazo ? ', fora do período' : motivo ? `, ${motivo.toLowerCase()}` : n ? `, ${n} ${n > 1 ? 'horários livres' : 'horário livre'}, o primeiro às ${hora} com ${quem}` : ''}`;
               return (
                 <div key={d} role="gridcell" aria-selected={d === data} className="min-h-14 border-gelo3 not-first:border-l @min-[560px]/calendario:min-h-18 @min-[760px]/calendario:min-h-[clamp(104px,13.4svh,136px)]">

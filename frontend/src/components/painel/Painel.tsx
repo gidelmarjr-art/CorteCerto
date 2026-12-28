@@ -1,23 +1,25 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Marca } from '@/components/ui/Marca';
 import { buscarHorarios, listarAgendamentos, mudarStatus, ouvirAgenda } from '@/lib/api';
-import { barbeiros, passo, servicos } from '@/lib/dados';
+import { useCadastro } from '@/components/ui/Cadastro';
+import { mascaraTelefone } from '@/lib/contato';
+import { listar } from '@/lib/sacola';
 import { linkVaga } from '@/lib/proximo';
 import { agora, dataLonga, diaDaSemana, expediente, falaDia, falaDuracao, falaHora, nomeDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
-import type { Agendamento, Horario, Status } from '@/lib/tipos';
+import { ErroApi, type Agendamento, type Horario, type Status } from '@/lib/tipos';
 
 const PX = 1.5; // altura de um minuto na grade
 const NOME_STATUS: Record<Status, string> = { confirmado: 'Confirmado', concluido: 'Concluído', faltou: 'Faltou', cancelado: 'Cancelado' };
 
 interface Dia { data: string; porBarbeiro: Record<string, { lista: Agendamento[]; vagas: Horario[] }> }
-const servicoDe = (a: Agendamento) => servicos.find((s) => s.id === a.servicoId);
 const inicioDe = (a: Agendamento) => paraMin(a.inicio.slice(11)) ?? 0;
-const fimDe = (a: Agendamento) => inicioDe(a) + (servicoDe(a)?.duracao ?? passo);
-const nomeBarbeiro = (id: string) => barbeiros.find((b) => b.id === id)?.nome ?? '';
+const fimDe = (a: Agendamento) => inicioDe(a) + a.duracao;
 
-export function Painel() {
+export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: () => void }) {
+  const { barbeiros, funcionamento } = useCadastro(), { passo } = funcionamento;
+  const nomeBarbeiro = (id: string) => barbeiros.find((b) => b.id === id)?.nome ?? '';
   const [relogio, setRelogio] = useState<ReturnType<typeof agora>>();
   const [data, setData] = useState('');
   const [dia, setDia] = useState<Dia>();
@@ -32,11 +34,11 @@ export function Painel() {
     const a = agora();
     setRelogio(a);
     let d = a.data;
-    for (let i = 0; i < 14 && !expediente(d); i++) d = somaDias(d, 1);
+    for (let i = 0; i < 14 && !expediente(d, funcionamento); i++) d = somaDias(d, 1);
     setData(d);
     const id = setInterval(() => setRelogio(agora()), 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [funcionamento]);
 
   const carregar = useCallback(async () => {
     if (!data) return;
@@ -44,22 +46,25 @@ export function Painel() {
     try {
       const partes = await Promise.all(barbeiros.map(async (b) => { const [lista, vagas] = await Promise.all([listarAgendamentos(b.id, data), buscarHorarios(b.id, data)]); return [b.id, { lista, vagas }] as const; }));
       if (n === pedido.current) { setDia({ data, porBarbeiro: Object.fromEntries(partes) }); setErro(''); }
-    } catch { if (n === pedido.current) setErro('Não deu para carregar a agenda deste dia.'); }
-  }, [data]);
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 401) aoExpirar();
+      else if (n === pedido.current) setErro('Não deu para carregar a agenda deste dia.');
+    }
+  }, [aoExpirar, barbeiros, data]);
   useEffect(() => { void carregar(); return ouvirAgenda(() => void carregar()); }, [carregar]);
 
-  const atual = dia?.data === data ? dia : undefined, faixa = data ? expediente(data) : null;
+  const atual = dia?.data === data ? dia : undefined, faixa = data ? expediente(data, funcionamento) : null;
   const todos = useMemo(() => (atual ? Object.values(atual.porBarbeiro).flatMap((x) => x.lista).filter((a) => a.status !== 'cancelado').sort((a, b) => a.inicio.localeCompare(b.inicio)) : []), [atual]);
   const ehHoje = !!relogio && data === relogio.data, min = ehHoje ? relogio.min : undefined;
   const confirmados = todos.filter((a) => a.status === 'confirmado'), concluidos = todos.filter((a) => a.status === 'concluido'), faltas = todos.filter((a) => a.status === 'faltou').length;
-  const soma = (l: Agendamento[]) => l.reduce((t, a) => t + (servicoDe(a)?.preco ?? 0), 0);
+  const soma = (l: Agendamento[]) => l.reduce((t, a) => t + a.preco, 0);
   const vagas = atual ? Object.values(atual.porBarbeiro).reduce((t, x) => t + x.vagas.filter((v) => v.livre).length, 0) : 0;
   const fila = confirmados.filter((a) => min === undefined || fimDe(a) > min);
   const escolhido = todos.find((a) => a.id === aberto);
 
   const mudar = async (a: Agendamento, status: Status) => {
     setSalvando(true);
-    try { await mudarStatus(a.id, status); if (status === 'cancelado') setAberto(undefined); await carregar(); } catch { setErro('Não deu para salvar a mudança. Tente de novo.'); } finally { setSalvando(false); }
+    try { await mudarStatus(a.id, status); if (status === 'cancelado') setAberto(undefined); await carregar(); } catch (e) { if (e instanceof ErroApi && e.status === 401) aoExpirar(); else setErro(e instanceof ErroApi && e.status === 409 ? e.message : 'Não deu para salvar a mudança. Tente de novo.'); } finally { setSalvando(false); }
   };
 
   const primeiro = fila[0];
@@ -72,7 +77,7 @@ export function Painel() {
     <div className="min-h-svh bg-white">
       <header className="flex h-16 items-center justify-between gap-4 bg-gelo px-margem">
         <div className="flex items-center gap-2.5"><Marca className="size-6" /><span className="font-titulo text-[1.1875rem] font-bold tracking-[-0.03em]">CorteCerto</span><span className="text-peq text-cinza">Painel</span></div>
-        <Link href="/" className="text-peq font-medium underline-offset-4 hover:underline">Ver o site</Link>
+        <nav aria-label="Painel" className="flex gap-5 text-peq font-medium"><Link href="/" className="underline-offset-4 hover:underline">Ver o site</Link><button type="button" onClick={aoSair} className="underline-offset-4 hover:underline">Sair</button></nav>
       </header>
 
       <main id="conteudo" className="px-margem pt-7 pb-16">
@@ -100,11 +105,11 @@ export function Painel() {
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section aria-label="Grade do dia" className="min-w-0">
-            <div role="group" aria-label="Barbeiro" className="mb-4 grid grid-cols-4 gap-1 rounded-full bg-gelo p-1 md:hidden">
+            <div role="group" aria-label="Barbeiro" style={{ gridTemplateColumns: `repeat(${barbeiros.length}, minmax(0, 1fr))` }} className="mb-4 grid gap-1 rounded-full bg-gelo p-1 md:hidden">
               {barbeiros.map((b) => <button key={b.id} type="button" aria-pressed={b.id === quem} onClick={() => setQuem(b.id)} className={`h-11 rounded-full text-peq font-semibold ${b.id === quem ? 'bg-tinta text-white' : ''}`}>{b.nome}</button>)}
             </div>
             {!faixa ? data && <p className="rounded-2xl bg-gelo px-6 py-14 text-center">Casa fechada {nomeDoDia(diaDaSemana(data))}. Use as setas para ver outro dia.</p> : (
-              <div className="grid grid-cols-[3rem_minmax(0,1fr)] md:grid-cols-[3rem_repeat(4,minmax(0,1fr))]">
+              <div style={{ '--cadeiras': barbeiros.length } as CSSProperties} className="grid grid-cols-[3rem_minmax(0,1fr)] md:grid-cols-[3rem_repeat(var(--cadeiras),minmax(0,1fr))]">
                 <span />
                 {barbeiros.map((b) => {
                   const n = atual?.porBarbeiro[b.id]?.lista.filter((a) => a.status !== 'cancelado').length ?? 0;
@@ -121,13 +126,13 @@ export function Painel() {
                         <p className="absolute inset-x-1.5 flex items-center rounded-lg bg-gelo px-3 text-peq text-cinza" style={{ top: (b.almoco - faixa[0]) * PX + 2, height: 60 * PX - 3 }}>Almoço</p>
                         {x?.vagas.filter((v) => v.livre).map((v) => <Link key={v.hora} href={linkVaga({ barbeiro: b, data, hora: v.hora })} aria-label={`Agendar ${falaHora(paraMin(v.hora) ?? 0)} com ${b.nome}`} className="absolute inset-x-1.5 flex items-center rounded-lg px-3 text-peq font-medium text-transparent transition-colors duration-150 hover:bg-gelo hover:text-tinta focus-visible:bg-gelo focus-visible:text-tinta" style={{ top: ((paraMin(v.hora) ?? 0) - faixa[0]) * PX + 2, height: passo * PX - 3 }}>Agendar {falaHora(paraMin(v.hora) ?? 0)}</Link>)}
                         {x?.lista.filter((a) => a.status !== 'cancelado').map((a) => {
-                          const s = servicoDe(a), ini = inicioDe(a), alt = (s?.duracao ?? passo) * PX - 3, agoraMesmo = a.status === 'confirmado' && min !== undefined && ini <= min && fimDe(a) > min;
+                          const ini = inicioDe(a), alt = a.duracao * PX - 3, agoraMesmo = a.status === 'confirmado' && min !== undefined && ini <= min && fimDe(a) > min;
                           const cor = a.status === 'faltou' ? 'falta text-cinza' : a.status === 'concluido' ? 'bg-gelo2 text-cinza' : agoraMesmo ? 'bg-azul' : 'bg-azul3';
                           return (
-                            <button key={a.id} type="button" aria-pressed={a.id === aberto} onClick={() => setAberto(a.id === aberto ? undefined : a.id)} aria-label={`${a.cliente}, ${s?.nome}, ${falaHora(ini)}, ${NOME_STATUS[a.status]}`} title={`${a.cliente}, ${s?.nome}`}
+                            <button key={a.id} type="button" aria-pressed={a.id === aberto} onClick={() => setAberto(a.id === aberto ? undefined : a.id)} aria-label={`${a.cliente}, ${a.servico}, ${falaHora(ini)}, ${NOME_STATUS[a.status]}`} title={`${a.cliente}, ${a.servico}`}
                               className={`absolute inset-x-1.5 overflow-hidden rounded-lg px-3 text-left leading-tight ${alt < 30 ? 'flex items-center gap-2 text-[0.75rem]' : 'text-peq'} ${alt >= 30 && alt < 46 ? 'flex items-center gap-2' : alt >= 46 ? 'flex flex-col justify-start py-1.5' : ''} ${cor} ${a.id === aberto ? 'outline-3 -outline-offset-1 outline-tinta' : ''}`} style={{ top: (ini - faixa[0]) * PX + 2, height: alt }}>
                               <span className={`block max-w-full truncate font-semibold ${a.status === 'faltou' ? 'w-fit bg-white px-1' : ''}`}>{a.cliente}</span>
-                              <span className={`block max-w-full truncate ${alt < 46 ? 'shrink-0' : ''}`}>{alt < 46 ? falaHora(ini) : `${falaHora(ini)}, ${s?.nome.toLowerCase()}`}</span>
+                              <span className={`block max-w-full truncate ${alt < 46 ? 'shrink-0' : ''}`}>{alt < 46 ? falaHora(ini) : `${falaHora(ini)}, ${a.servico.toLowerCase()}`}</span>
                             </button>
                           );
                         })}
@@ -145,9 +150,10 @@ export function Painel() {
               <section aria-label="Atendimento escolhido" className="rounded-2xl bg-tinta p-5 text-white">
                 <div className="escuro">
                   <div className="flex items-start justify-between gap-4"><h2 className="text-[1.375rem] leading-tight">{escolhido.cliente}</h2><button type="button" aria-label="Fechar" onClick={() => setAberto(undefined)} className="-mt-1.5 -mr-1.5 grid size-10 shrink-0 place-items-center rounded-full hover:bg-tinta3"><svg viewBox="0 0 20 20" className="size-4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" /></svg></button></div>
-                  <p className="mt-1 text-cinza2">{servicoDe(escolhido)?.nome}, {falaDuracao(servicoDe(escolhido)?.duracao ?? 0)}, {reais(servicoDe(escolhido)?.preco ?? 0)}</p>
+                  <p className="mt-1 text-cinza2">{escolhido.servico}, {falaDuracao(escolhido.duracao)}, {reais(escolhido.preco)}</p>
                   <p className="mt-3">{falaHora(inicioDe(escolhido))} às {falaHora(fimDe(escolhido))}, com {nomeBarbeiro(escolhido.barbeiroId)}</p>
-                  <p>{escolhido.telefone}</p>
+                  <p>{mascaraTelefone(escolhido.telefone)}</p>
+                  {escolhido.produtos.length > 0 && <p className="mt-3 rounded-xl bg-tinta2 px-4 py-3">Separar: {listar(escolhido.produtos)} <span className="whitespace-nowrap">({reais(escolhido.produtos.reduce((t, p) => t + p.quantidade * p.preco, 0))})</span></p>}
                   {escolhido.observacao && <p className="mt-3 rounded-xl bg-tinta2 px-4 py-3">{escolhido.observacao}</p>}
                   <p className="mt-4 font-semibold">{NOME_STATUS[escolhido.status]}</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
@@ -165,7 +171,7 @@ export function Painel() {
               {fila.length ? (
                 <ol className="mt-2">
                   {fila.slice(0, 6).map((a) => (
-                    <li key={a.id}><button type="button" onClick={() => { setAberto(a.id); setQuem(a.barbeiroId); }} className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[4rem_1fr] items-baseline rounded-xl px-2 py-2 text-left hover:bg-gelo2"><span className="font-semibold tabular-nums">{falaHora(inicioDe(a))}</span><span className="min-w-0"><span className="block truncate font-medium">{a.cliente}</span><span className="block truncate text-peq text-cinza">{servicoDe(a)?.nome}, com {nomeBarbeiro(a.barbeiroId)}</span></span></button></li>
+                    <li key={a.id}><button type="button" onClick={() => { setAberto(a.id); setQuem(a.barbeiroId); }} className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[4rem_1fr] items-baseline rounded-xl px-2 py-2 text-left hover:bg-gelo2"><span className="font-semibold tabular-nums">{falaHora(inicioDe(a))}</span><span className="min-w-0"><span className="block truncate font-medium">{a.cliente}</span><span className="block truncate text-peq text-cinza">{a.servico}, com {nomeBarbeiro(a.barbeiroId)}</span></span></button></li>
                   ))}
                 </ol>
               ) : <p className="mt-2 text-peq text-cinza">{atual ? `Ninguém na fila ${falaDia(data) === 'hoje' ? 'até o fim do dia' : 'neste dia'}.` : 'Carregando a agenda.'}</p>}

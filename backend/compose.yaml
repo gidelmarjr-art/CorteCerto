@@ -1,0 +1,18 @@
+# Banco para desenvolver no computador. Só aceita conexões desta máquina.
+name: cortecerto
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cortecerto
+      POSTGRES_PASSWORD: cortecerto
+      POSTGRES_DB: cortecerto
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["dados:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cortecerto -d cortecerto"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+volumes:
+  dados:

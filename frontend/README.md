@@ -4,7 +4,7 @@ O site da barbearia: página inicial, produtos, agendamento e painel. A visão g
 
 ## Rodar
 
-Dentro desta pasta:
+O [back end](../backend/README.md) precisa estar no ar, porque o site busca nele os serviços, os barbeiros e a agenda. Depois, dentro desta pasta:
 
 ```bash
 npm install
@@ -14,7 +14,7 @@ npm run dev
 | Comando         | Uso                                |
 | --------------- | ---------------------------------- |
 | `npm run dev`   | Desenvolvimento, na porta 3000     |
-| `npm run build` | Gera a versão de produção          |
+| `npm run build` | Gera a versão de produção, também com o back end no ar |
 | `npm start`     | Abre a versão de produção          |
 | `npm run tipos` | Confere os tipos do TypeScript     |
 
@@ -22,7 +22,7 @@ npm run dev
 
 | Ferramenta                                                                   | Uso                                       |
 | ---------------------------------------------------------------------------- | ----------------------------------------- |
-| [Next.js 16](https://nextjs.org) (App Router)                                | Páginas geradas de forma estática         |
+| [Next.js 16](https://nextjs.org) (App Router)                                | Páginas estáticas, atualizadas a cada minuto |
 | [React 19](https://react.dev) e [TypeScript](https://www.typescriptlang.org) | Interface                                 |
 | [Tailwind CSS 4](https://tailwindcss.com)                                    | Estilos e cores, em `src/app/globals.css` |
 | [Motion](https://motion.dev)                                                 | Animações de entrada                      |
@@ -42,13 +42,14 @@ src/
     secoes/           uma seção da página inicial por arquivo
     produtos/         vitrine, carrossel do celular, botão de separar e barra da sacola
     agendar/          formulário, calendário e confirmação
-    painel/           agenda do dia
-    ui/               peças menores, usadas em várias telas
+    painel/           login e agenda do dia
+    ui/               peças menores e o acesso ao cadastro, em Cadastro.tsx
   lib/
-    dados.ts          conteúdo: contatos, serviços, barbeiros, produtos, horários e dúvidas
-    api.ts            uma função por rota do back end
-    agenda.ts         back end simulado no navegador (sai quando o real entrar)
-    tipos.ts          formato do agendamento e dos erros
+    dados.ts          textos fixos: contatos, tipos de fio e dúvidas
+    cadastro.ts       serviços, barbeiros, produtos e horário da casa, lidos no servidor
+    api.ts            agenda, reservas e login, chamados pelo navegador
+    endereco.ts       onde está o back end
+    tipos.ts          formato do que o back end devolve
     tempo.ts          datas e horas, sempre no horário de Brasília
     proximo.ts        cálculo da próxima vaga
     contato.ts        links do WhatsApp e do mapa
@@ -57,14 +58,13 @@ public/img/           ferramentas, bustos, relógio, produtos e mechas em 3D, e 
 estudio/              modelos 3D das imagens (não vai para produção)
 ```
 
-## Ligar o back end
+## Conversa com o back end
 
-As telas consultam e gravam agendamentos por `src/lib/api.ts`. Hoje cada função usa `src/lib/agenda.ts`, que simula o back end no navegador. Para ligar o real, troque o corpo de cada função por um `fetch` e mantenha os nomes e os tipos. As rotas e as regras estão em [`backend/README.md`](../backend/README.md).
-
-- **Erros:** o site trata `409` como horário preenchido. Nos demais, mostra a mensagem de `ErroApi`.
-- **Serviços e barbeiros:** as telas ainda leem direto de `dados.ts`. Quando vierem do banco, passe a buscá-los por `listarServicos` e `listarBarbeiros`.
-
-Com tudo ligado, apague `src/lib/agenda.ts`.
+- **Cadastro:** `src/app/layout.tsx` lê serviços, barbeiros, produtos e horários no servidor, e as telas usam `useCadastro()`. Uma mudança no banco aparece no site em cerca de um minuto.
+- **Agenda e reservas:** o navegador chama `/api/...`, e o `next.config.ts` repassa ao back end. Por ser o mesmo endereço do site, o login do painel fica num cookie protegido.
+- **Atualização:** as telas com horários consultam de novo a cada 30 segundos e quando a pessoa volta para a aba.
+- **Erros:** `409` é horário preenchido por outra pessoa, e `401` leva o painel de volta ao login. Nos demais, a tela mostra a mensagem que o back end mandou.
+- **Endereço:** `API_URL`, descrito em `.env.example`. Ele é lido ao gerar o site, então mudar o valor pede um novo `npm run build`.
 
 ## Entrada e cabeçalho
 
@@ -78,21 +78,21 @@ Com tudo ligado, apague `src/lib/agenda.ts`.
 
 ## Barbeiros e calendário
 
-- **Barbeiros:** cada painel de `src/components/secoes/Barbeiros.tsx` lê o barbeiro em `dados.ts`. O campo `corte` tem o nome do corte, a explicação, a descrição da imagem e o serviço que o botão já deixa escolhido. A imagem é `public/img/<id>.webp`. Para usar uma foto no lugar do busto, salve com o mesmo nome, fundo transparente e proporção 45:42.
+- **Barbeiros:** cada painel de `src/components/secoes/Barbeiros.tsx` lê um barbeiro do cadastro. O campo `corte` tem o nome do corte, a explicação, a descrição da imagem e o serviço que o botão já deixa escolhido. A imagem é `public/img/<id>.webp`. Para usar uma foto no lugar do busto, salve com o mesmo nome, fundo transparente e proporção 45:42.
 - **Calendário:** `src/components/agendar/Calendario.tsx` mostra o mês inteiro. Cada dia traz a primeira vaga e quantas ainda há; em telas estreitas, um a três pontos fazem esse papel. Setas, Home, End, Page Up e Page Down andam pelos dias.
-- **Período aberto:** `diasAbertos`, em `dados.ts`, é quantos dias à frente dá para agendar.
+- **Período aberto:** `dias_abertos`, na tabela `regras` do banco, é quantos dias à frente dá para agendar.
 
 ## Produtos
 
-- **Dados:** a lista fica em `produtos`, em `dados.ts`. A foto é `public/img/<id>.webp`, na proporção 4:5. Para usar a foto de um produto real, salve com o mesmo nome.
+- **Dados:** a lista vem da tabela `produtos`. A foto é `public/img/<id>.webp`, na proporção 4:5. Para usar a foto de um produto real, salve com o mesmo nome.
 - **Favoritos:** a seção da página inicial (`src/components/secoes/Favoritos.tsx`) lê o campo `favorito` de cada barbeiro. A foto é uma só, com os quatro produtos na ordem dos barbeiros. Ao trocar um favorito, refaça `favoritos.webp`.
-- **Celular:** até 900 px de largura, os favoritos e a linha viram um carrossel de um produto por vez (`src/components/produtos/Carrossel.tsx`). Ele passa com o dedo, com as setas ou tocando no vizinho, e dá a volta. Em `dados.ts`, `curto` é o nome gigante atrás do produto, `fundo` é a cor da tela e `deitado` marca embalagens mais largas que altas. A imagem é `public/img/solo-<id>.webp`, sem fundo.
+- **Celular:** até 900 px de largura, os favoritos e a linha viram um carrossel de um produto por vez (`src/components/produtos/Carrossel.tsx`). Ele passa com o dedo, com as setas ou tocando no vizinho, e dá a volta. No cadastro, `curto` é o nome gigante atrás do produto, `fundo` é a cor da tela e `deitado` marca embalagens mais largas que altas. A imagem é `public/img/solo-<id>.webp`, sem fundo.
 - **Tipo de fio:** as mechas de `src/components/produtos/Vitrine.tsx` filtram a lista pelo campo `fios` de cada produto.
-- **Sacola:** nada é cobrado no site. O que foi separado fica no navegador e segue por dois caminhos: junto com o agendamento, na observação que o barbeiro lê no painel, ou em uma mensagem pronta no WhatsApp.
+- **Sacola:** nada é cobrado no site. O que foi separado fica no navegador e segue por dois caminhos: junto com o agendamento, e aparece no painel ao abrir o atendimento, ou em uma mensagem pronta no WhatsApp.
 
 ## Trocar o conteúdo
 
-Contatos, serviços, produtos, preços, barbeiros, horários, feriados e dúvidas ficam em `src/lib/dados.ts`. Os títulos ficam em cada seção, em `src/components/secoes`.
+Contatos e dúvidas ficam em `src/lib/dados.ts`. Serviços, produtos, preços, barbeiros, horários e feriados ficam no banco. Serviços, produtos e barbeiros mudam pelas rotas, em `http://localhost:3333/docs`, e horários e feriados, direto nas tabelas `funcionamento` e `dias_fechados`. Os títulos ficam em cada seção, em `src/components/secoes`.
 
 ## Imagens em 3D
 

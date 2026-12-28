@@ -2,43 +2,43 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Marca } from '@/components/ui/Marca';
-import { mudarStatus } from '@/lib/api';
+import { useCadastro } from '@/components/ui/Cadastro';
+import { cancelarReserva } from '@/lib/api';
 import { linkMapa, linkWhatsApp } from '@/lib/contato';
-import { barbeiros, contato, servicos } from '@/lib/dados';
+import { contato } from '@/lib/dados';
 import { dataLonga, falaHora, paraMin, reais } from '@/lib/tempo';
-import type { Agendamento } from '@/lib/tipos';
+import type { Reserva } from '@/lib/tipos';
 
 /** Evento de calendário, no horário de Brasília. */
-function calendario(a: Agendamento, titulo: string, duracao: number) {
+function calendario(a: Reserva, titulo: string) {
   const cru = (d: Date) => `${d.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`, ini = new Date(`${a.inicio}:00-03:00`);
   const limpo = (t: string) => t.replace(/([\\;,])/g, '\\$1');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CorteCerto//PT-BR', 'BEGIN:VEVENT', `UID:${a.id}@cortecerto`, `DTSTAMP:${cru(new Date())}`, `DTSTART:${cru(ini)}`, `DTEND:${cru(new Date(ini.getTime() + duracao * 60_000))}`, `SUMMARY:${limpo(titulo)}`, `LOCATION:${limpo(contato.endereco.join(', '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CorteCerto//PT-BR', 'BEGIN:VEVENT', `UID:${a.id}@cortecerto`, `DTSTAMP:${cru(new Date())}`, `DTSTART:${cru(ini)}`, `DTEND:${cru(new Date(ini.getTime() + a.duracao * 60_000))}`, `SUMMARY:${limpo(titulo)}`, `LOCATION:${limpo(contato.endereco.join(', '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 
-export function Confirmado({ agendamento: a, aoRecomecar }: { agendamento: Agendamento; aoRecomecar: () => void }) {
+export function Confirmado({ reserva: a, aoRecomecar }: { reserva: Reserva; aoRecomecar: () => void }) {
   const [etapa, setEtapa] = useState<'feito' | 'pergunta' | 'cancelando' | 'cancelado'>('feito');
   const [erro, setErro] = useState('');
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => titulo.current?.focus(), [etapa === 'cancelado']);
 
-  const s = servicos.find((x) => x.id === a.servicoId), b = barbeiros.find((x) => x.id === a.barbeiroId);
-  if (!s || !b) return null;
-  const [data = '', hora = ''] = a.inicio.split('T'), min = paraMin(hora) ?? 0, resumo = `${s.nome} com ${b.nome}`;
+  const quem = useCadastro().barbeiros.find((x) => x.id === a.barbeiroId)?.nome ?? '';
+  const [data = '', hora = ''] = a.inicio.split('T'), min = paraMin(hora) ?? 0, resumo = `${a.servico} com ${quem}`;
 
   const baixar = () => {
-    const url = URL.createObjectURL(new Blob([calendario(a, `${resumo}, CorteCerto`, s.duracao)], { type: 'text/calendar' })), link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([calendario(a, `${resumo}, CorteCerto`)], { type: 'text/calendar' })), link = document.createElement('a');
     link.href = url; link.download = 'cortecerto.ics'; link.click();
     URL.revokeObjectURL(url);
   };
   const cancelar = async () => {
     setEtapa('cancelando'); setErro('');
-    try { await mudarStatus(a.id, 'cancelado'); setEtapa('cancelado'); } catch { setErro('Não deu para cancelar agora. Tente de novo.'); setEtapa('pergunta'); }
+    try { await cancelarReserva(a); setEtapa('cancelado'); } catch { setErro('Não deu para cancelar agora. Tente de novo.'); setEtapa('pergunta'); }
   };
 
   if (etapa === 'cancelado') return (
     <div className="flex min-h-[calc(100svh-4.5rem)] flex-col items-start justify-center px-margem py-20">
       <h1 ref={titulo} tabIndex={-1} className="text-h2 outline-none">Horário cancelado</h1>
-      <p className="mt-6 max-w-[32rem] text-lead">A cadeira de {b.nome} voltou para a agenda. Quando quiser, é só marcar de novo.</p>
+      <p className="mt-6 max-w-[32rem] text-lead">A cadeira de {quem} voltou para a agenda. Quando quiser, é só marcar de novo.</p>
       <div className="mt-8 flex flex-wrap gap-3"><button type="button" onClick={aoRecomecar} className="botao botao-1">Marcar outro horário</button><Link href="/" className="botao botao-2">Voltar ao site</Link></div>
     </div>
   );
@@ -52,7 +52,7 @@ export function Confirmado({ agendamento: a, aoRecomecar }: { agendamento: Agend
         </div>
         <div className="escuro rounded-painel bg-tinta p-[clamp(22px,2.4vw,34px)] text-white">
           <dl className="grid gap-5">
-            {([['Serviço', s.nome], ['Com', b.nome], ['Quando', `${dataLonga(data)}, das ${falaHora(min)} às ${falaHora(min + s.duracao)}`], ['Onde', contato.endereco.join(', ')], ['Valor', `${reais(s.preco)}, na barbearia`]] as const).map(([t, v]) => (
+            {([['Serviço', a.servico], ['Com', quem], ['Quando', `${dataLonga(data)}, das ${falaHora(min)} às ${falaHora(min + a.duracao)}`], ['Onde', contato.endereco.join(', ')], ['Valor', `${reais(a.preco)}, na barbearia`]] as const).map(([t, v]) => (
               <div key={t}><dt className="text-cinza2">{t}</dt><dd className="text-lead font-semibold first-letter:uppercase">{v}</dd></div>
             ))}
           </dl>
