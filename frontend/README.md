@@ -52,13 +52,15 @@ src/
     imagem.ts         reduz a foto e apara o fundo antes de enviar
     fotos.ts          endereço de uma foto, do site ou enviada pelo painel
     feriados.ts       feriados nacionais, inclusive os que mudam de data
-    endereco.ts       onde está o back end
+    endereco.ts       onde está o back end, a chave do site e o endereço público
     tipos.ts          formato do que o back end devolve
     tempo.ts          datas e horas, sempre no horário de Brasília
     texto.ts          listas de nomes e títulos que encolhem para caber
     proximo.ts        cálculo da próxima vaga
     contato.ts        links do WhatsApp e do mapa
     sacola.ts         produtos separados, guardados no navegador
+  proxy.ts            repassa ao back end o que chega em /api
+vercel.json           região da hospedagem
 public/img/           ferramentas, bustos, relógio, produtos e mechas em 3D, e imagem de compartilhamento
 estudio/              modelos 3D das imagens (não vai para produção)
 ```
@@ -66,10 +68,10 @@ estudio/              modelos 3D das imagens (não vai para produção)
 ## Conversa com o back end
 
 - **Cadastro:** `src/app/layout.tsx` lê serviços, barbeiros, produtos e horários no servidor, e as telas usam `useCadastro()`. O que é salvo no painel aparece na hora. Uma mudança feita direto no banco leva cerca de um minuto.
-- **Agenda e reservas:** o navegador chama `/api/...`, e o `next.config.ts` repassa ao back end. Por ser o mesmo endereço do site, o login do painel fica num cookie protegido.
+- **Agenda e reservas:** o navegador chama `/api/...`, e `src/proxy.ts` repassa ao back end. Por ser o mesmo endereço do site, o login do painel fica num cookie protegido. O repasse leva `CHAVE_DO_SITE` e o endereço de quem pediu, para os limites de tentativas contarem cada visitante.
 - **Atualização:** as telas com horários consultam de novo a cada 30 segundos e quando a pessoa volta para a aba.
 - **Erros:** `409` é horário preenchido por outra pessoa, e `401` leva o painel de volta ao login. Nos demais, a tela mostra a mensagem que o back end mandou.
-- **Endereço:** `API_URL`, descrito em `.env.example`. Ele é lido ao gerar o site, então mudar o valor pede um novo `npm run build`.
+- **Variáveis:** `API_URL` e `CHAVE_DO_SITE`, descritas em `.env.example`. No computador não precisa de nenhuma. Na Vercel as duas são obrigatórias, e mudar o valor pede uma nova publicação. O caminho está em [docs/publicar.md](../docs/publicar.md).
 
 ## Entrada e cabeçalho
 

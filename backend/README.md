@@ -4,7 +4,7 @@ As rotas e o banco da barbearia: cadastros, horários livres, reservas e o acess
 
 ## Rodar
 
-É preciso ter o [Node.js 24](https://nodejs.org) ou mais novo e o [Docker](https://www.docker.com) aberto. Dentro desta pasta:
+É preciso ter o [Node.js 24](https://nodejs.org) e o [Docker](https://www.docker.com) aberto. Dentro desta pasta:
 
 ```bash
 npm install
@@ -23,6 +23,8 @@ Antes do `preparar`, escreva em `DONO_SENHA`, no `.env`, a senha do painel. O se
 | `npm run teste`     | Testes das regras e das rotas, num banco separado                                     |
 | `npm run tipos`     | Confere os tipos do TypeScript                                                        |
 | `npm start`         | Produção                                                                              |
+| `npm run publicar`  | Prepara o banco da internet e escreve as variáveis da hospedagem                      |
+| `npm run estrutura` | Só cria ou atualiza as tabelas. A Vercel roda este a cada publicação                  |
 
 O `preparar` pode rodar de novo quando quiser: ele não desfaz mudanças no cadastro. Para trocar a senha do painel, mude o `.env` e rode-o outra vez.
 
@@ -40,18 +42,22 @@ O `preparar` pode rodar de novo quando quiser: ele não desfaz mudanças no cada
 banco/
   001-estrutura.sql   as tabelas
   002-fotos-e-folga.sql  fotos enviadas pelo painel e barbeiro sem folga fixa
+  003-publicacao.sql  contagem dos limites e permissões no Supabase
   catalogo.json       dados iniciais, gravados só em banco vazio
+index.ts              a entrada que a Vercel procura; só chama o servidor.ts
+vercel.json           região, comando de publicação e só a main publica
 src/
   servidor.ts         liga tudo e abre a porta
   app.ts              monta as rotas, os erros e os limites
   agenda.ts           o cálculo dos horários livres
+  limites.ts          os limites de tentativas e a chave do site
   esquemas.ts         o formato de tudo o que entra e sai
   rotas/              cadastros, fotos, agenda, agendamentos e sessão
-  tarefas/            o que os comandos preparar e exemplos fazem
+  tarefas/            o que os comandos preparar, exemplos e publicar fazem
 testes/
 ```
 
-Para mudar as tabelas, crie o próximo arquivo em `banco/`, como `003-o-que-muda.sql`. O servidor aplica os que faltam quando sobe. Um arquivo já aplicado não muda mais.
+Para mudar as tabelas, crie o próximo arquivo em `banco/`, como `004-o-que-muda.sql`. O servidor aplica os que faltam quando sobe, e na Vercel isso acontece ao publicar. Um arquivo já aplicado não muda mais.
 
 ## Rotas
 
@@ -90,15 +96,17 @@ Todo erro vem como `{ "erro": "mensagem para mostrar" }`.
 ## Segurança
 
 - A senha é guardada só como resumo (scrypt), e a sessão fica num cookie que scripts da página não leem. Ela dura 7 dias.
-- São 5 tentativas de login por minuto e 20 reservas a cada 10 minutos por endereço.
-- As tabelas têm a proteção por linha ligada e sem permissões. Assim, a API que o Supabase cria sozinho não mostra nada delas.
+- São 5 tentativas de login por minuto e 20 reservas a cada 10 minutos por visitante. A contagem fica no banco, porque a hospedagem pode ligar várias cópias do servidor.
+- O site manda `CHAVE_DO_SITE` junto de cada pedido e diz de qual endereço ele veio. Sem a chave, o servidor não acredita nesse endereço, e todos os pedidos assim dividem uma contagem só.
+- Fora do computador, a conversa com o banco é cifrada e o certificado é conferido.
+- As tabelas têm a proteção por linha ligada, e os papéis da API que o Supabase cria sozinho não têm permissão nelas. Assim, essa API não mostra nada.
 
 ## Publicar
 
-Ainda não foi feito nem testado fora do computador. O caminho previsto:
+O passo a passo, com Supabase e Vercel, está em [docs/publicar.md](../docs/publicar.md). As variáveis de produção são três, e `npm run publicar` escreve todas em `.env.vercel`:
 
-1. Crie um projeto no Supabase e copie o endereço de conexão do banco para `DATABASE_URL`.
-2. Rode `node --env-file=.env src/tarefas/preparar.ts` com esse endereço e uma senha nova em `DONO_SENHA`. O `npm run preparar` também sobe o banco do Docker, que aqui não é preciso.
-3. Publique esta pasta numa hospedagem de Node, com `npm start`, `NODE_ENV=production` e `DATABASE_URL`.
-4. Preencha `PROXIES` com os endereços que repassam os pedidos nessa hospedagem. Sem isso, os limites contam todos os visitantes como um só.
-5. No site, defina `API_URL` com o endereço do servidor e publique de novo.
+| Variável            | O que é                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Endereço do banco. No Supabase, o "Transaction pooler"                                 |
+| `BANCO_CERTIFICADO` | Certificado do Supabase em uma linha. Bancos com certificado comum não precisam        |
+| `CHAVE_DO_SITE`     | Segredo igual ao do site. Em produção, sem ela o servidor não sobe                     |

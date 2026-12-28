@@ -248,3 +248,34 @@ test('todas as tabelas ficam fechadas para a API pública do Supabase', async ()
   const { rows } = await banco.query("select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");
   assert.deepEqual(rows, []);
 });
+
+test('limites: cada visitante conta sozinho, e ninguém se passa por outro', async () => {
+  process.env.CHAVE_DO_SITE = 'chave-so-do-teste';
+  // duas cópias do servidor, como na hospedagem: a contagem é uma só
+  const copias = await Promise.all([1, 2].map(() => criarApp({ banco, agora, log: false })));
+  const tenta = async (vezes: number, cabecalhos: (i: number) => Record<string, string>) => {
+    const r: number[] = [];
+    for (let i = 0; i < vezes; i++) r.push((await copias[i % 2]!.inject({ method: 'POST', url: '/sessao', headers: cabecalhos(i), payload: { email: 'ninguem@teste.test', senha: 'nao-e-essa' } })).statusCode);
+    return r;
+  };
+  const doSite = (visitante: string) => ({ 'x-cortecerto-chave': 'chave-so-do-teste', 'x-cortecerto-visitante': visitante });
+  try {
+    assert.deepEqual(await tenta(6, () => doSite('203.0.113.5')), [401, 401, 401, 401, 401, 429]);
+    assert.deepEqual(await tenta(1, () => doSite('203.0.113.6')), [401]);
+    // sem a chave, o endereço informado não vale: quem troca de endereço a cada pedido cai na mesma contagem
+    assert.deepEqual(await tenta(6, (i) => ({ 'x-cortecerto-visitante': `198.51.100.${i}`, 'x-forwarded-for': `198.51.100.${i}` })), [401, 401, 401, 401, 401, 429]);
+    assert.deepEqual(await tenta(6, (i) => doSite(`2001:db8:1:2::${i + 1}`)), [401, 401, 401, 401, 401, 429]);
+    assert.deepEqual(await tenta(1, () => ({ 'x-cortecerto-chave': 'outra', 'x-cortecerto-visitante': '203.0.113.7' })), [403]);
+    // passado o prazo, volta a valer
+    await banco.query("update tentativas set ate = now() - interval '1 second'");
+    assert.deepEqual(await tenta(1, () => doSite('203.0.113.5')), [401]);
+  } finally { delete process.env.CHAVE_DO_SITE; await Promise.all(copias.map((c) => c.close())); }
+});
+
+test('fora do computador, a conversa com o banco é cifrada e conferida', async () => {
+  const ssl = (endereco: string, certificado?: string) => { const b = criarBanco(endereco, certificado), o = b.options; void b.end(); return [o.ssl, o.connectionString?.includes('sslmode')]; };
+  assert.deepEqual(ssl('postgres://a:b@localhost:5432/c'), [false, false]);
+  assert.deepEqual(ssl('postgres://a:b@banco.exemplo.com/c'), [true, false]);
+  assert.deepEqual(ssl('postgres://a:b@banco.exemplo.com/c?sslmode=no-verify', 'QUJD'), [{ ca: ['-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----'] }, false]);
+  assert.deepEqual(ssl('postgres://a:b@banco/c?sslmode=disable'), [false, false]);
+});

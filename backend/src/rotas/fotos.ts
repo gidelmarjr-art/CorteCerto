@@ -38,7 +38,7 @@ export const rotasFotos: Rotas = async (app, { banco }) => {
   app.get('/fotos/:id', { schema: { tags, summary: 'Ver uma foto', params: T.Object({ id: T.String({ pattern: '^[0-9a-f]{32}$' }) }) } }, async (req, res) => {
     const { rows: [f] } = await banco.query<{ tipo: string; dados: Buffer }>('select tipo, dados from fotos where id = $1', [(req.params as { id: string }).id]);
     if (!f) throw new ErroApi(404, 'Foto não encontrada.');
-    // o endereço muda junto com o conteúdo: quem já baixou não precisa pedir de novo
-    return res.type(f.tipo).header('cache-control', 'public, max-age=31536000, immutable').header('x-content-type-options', 'nosniff').send(f.dados);
+    // o endereço muda junto com o conteúdo: quem já baixou não precisa pedir de novo, e a hospedagem guarda uma cópia perto de quem acessa (s-maxage)
+    return res.type(f.tipo).header('cache-control', 'public, max-age=31536000, s-maxage=31536000, immutable').header('x-content-type-options', 'nosniff').send(f.dados);
   });
 };

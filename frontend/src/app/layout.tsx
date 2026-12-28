@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { ComCadastro } from '@/components/ui/Cadastro';
 import { Movimento } from '@/components/ui/Movimento';
 import { carregarCadastro } from '@/lib/cadastro';
+import { SITE } from '@/lib/endereco';
 import './globals.css';
 
 const titulo = Stack_Sans_Notch({ subsets: ['latin'], variable: '--fonte-titulo', adjustFontFallback: false });
 const corpo = Stack_Sans_Text({ subsets: ['latin'], variable: '--fonte-corpo', adjustFontFallback: false });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(SITE),
   title: { default: 'CorteCerto | Barbearia com hora marcada', template: '%s | CorteCerto' },
   description: 'Veja a agenda de cada barbeiro, escolha o serviço e reserve o seu horário em menos de um minuto.',
   openGraph: { type: 'website', locale: 'pt_BR', siteName: 'CorteCerto', images: [{ url: '/img/compartilhar.jpg', width: 1200, height: 630 }] },

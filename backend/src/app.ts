@@ -5,8 +5,9 @@ import swaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import Fastify, { type FastifyError } from 'fastify';
 import type { Banco } from './banco.ts';
-import { producao, proxies } from './config.ts';
+import { chaveDoSite, producao } from './config.ts';
 import { ErroApi } from './erros.ts';
+import { conferirSite, contagemNoBanco, quemPede } from './limites.ts';
 import { rotasAgenda } from './rotas/agenda.ts';
 import { rotasAgendamentos } from './rotas/agendamentos.ts';
 import { rotasCadastros } from './rotas/cadastros.ts';
@@ -15,9 +16,9 @@ import { rotasSessao } from './rotas/sessao.ts';
 import { agora as agoraDeVerdade, type Momento } from './tempo.ts';
 
 export async function criarApp({ banco, agora = agoraDeVerdade, limites = true, log = true }: { banco: Banco; agora?: () => Momento; limites?: boolean; log?: boolean }) {
+  chaveDoSite(); // em produção, sem ela, nem sobe
   const app = Fastify({
     logger: log && { level: producao ? 'info' : 'warn' },
-    trustProxy: proxies,
     bodyLimit: 32 * 1024,
     // campo a mais ou tipo errado é erro de quem chamou, não algo para consertar em silêncio
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, multipleOfPrecision: 6 } }, // sem a precisão, 19,99 não passaria como múltiplo de 0,01
@@ -36,8 +37,10 @@ export async function criarApp({ banco, agora = agoraDeVerdade, limites = true, 
   // a agenda muda a toda hora e o painel tem dados de clientes: ninguém no caminho guarda cópia
   app.addHook('onSend', async (_, res) => { if (!res.hasHeader('cache-control')) res.header('cache-control', 'no-store'); });
 
+  app.addHook('onRequest', conferirSite);
+
   await app.register(cookie);
-  if (limites) await app.register(rateLimit, { global: false });
+  if (limites) await app.register(rateLimit, { global: false, store: contagemNoBanco(banco), keyGenerator: quemPede });
   if (!producao) {
     await app.register(swagger, { openapi: { info: { title: 'CorteCerto', version: '0.1.0', description: 'As rotas da barbearia. Para testar as do dono, use antes "Entrar no painel".' } } });
     await app.register(swaggerUi, { routePrefix: '/docs' });
