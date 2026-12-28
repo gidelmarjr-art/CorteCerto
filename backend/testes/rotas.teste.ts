@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import pg from 'pg';
-import { criarApp } from '../src/app.ts';
+import { criarApp } from '../src/aplicacao.ts';
 import { criarBanco, type Banco } from '../src/banco.ts';
 import { urlDoBanco } from '../src/config.ts';
 import { porCatalogo } from '../src/tarefas/catalogo.ts';

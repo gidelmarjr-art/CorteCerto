@@ -44,11 +44,11 @@ banco/
   002-fotos-e-folga.sql  fotos enviadas pelo painel e barbeiro sem folga fixa
   003-publicacao.sql  contagem dos limites e permissões no Supabase
   catalogo.json       dados iniciais, gravados só em banco vazio
-index.ts              a entrada que a Vercel procura; só chama o servidor.ts
+index.ts              a entrada da Vercel: uma função que atende cada pedido, sem abrir porta
 vercel.json           região, comando de publicação e só a main publica
 src/
-  servidor.ts         liga tudo e abre a porta
-  app.ts              monta as rotas, os erros e os limites
+  servidor.ts         liga tudo e abre a porta, fora da Vercel
+  aplicacao.ts        monta as rotas, os erros e os limites
   agenda.ts           o cálculo dos horários livres
   limites.ts          os limites de tentativas e a chave do site
   esquemas.ts         o formato de tudo o que entra e sai

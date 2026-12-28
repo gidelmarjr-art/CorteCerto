@@ -1,24 +1,31 @@
-/* A Vercel não deixa o servidor abrir a porta: ela troca o "listen" do Node, guarda o servidor e só manda pedidos quando index.ts termina de carregar.
-   O "npm start" não passa por isso, então este arquivo liga o servidor do jeito dela. Fica separado porque troca o "listen" do processo inteiro. */
+/* Na Vercel ninguém abre porta: ela carrega o index.ts e chama a função dele a cada pedido. Aqui o servidor liga desse mesmo jeito. */
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 
-test('na Vercel, o servidor termina de ligar e responde', async () => {
+test('na Vercel, a entrada carrega na hora, não abre porta e responde', async () => {
+  const banco = process.env.DATABASE_URL;
   Object.assign(process.env, { VERCEL: '1', CHAVE_DO_SITE: 'chave-so-do-teste' });
-  const abrir = http.Server.prototype.listen, { promise: guardado, resolve: guardar } = Promise.withResolvers<http.Server>();
-  http.Server.prototype.listen = function (this: http.Server) { http.Server.prototype.listen = abrir; guardar(this); return this; } as typeof abrir;
-  const prazo = <T>(p: Promise<T>, frase: string) => Promise.race([p, new Promise<never>((_, falha) => setTimeout(falha, 8000, new Error(frase)).unref())]);
+  const abrir = http.Server.prototype.listen;
+  http.Server.prototype.listen = () => { throw new Error('a entrada da Vercel não pode abrir porta'); };
+  const { default: atender } = await Promise.race([import('../index.ts'), new Promise<never>((_, falha) => setTimeout(falha, 8000, new Error('index.ts não termina de carregar')).unref())]);
 
-  await prazo(import('../index.ts'), 'index.ts não termina de carregar: alguém está esperando o "listen"');
-  const servidor = await prazo(guardado, 'index.ts terminou sem chamar o "listen"');
-  const porta = http.createServer((req, res) => void servidor.emit('request', req, res));
-  await new Promise<void>((pronto) => void porta.listen(0, '127.0.0.1', pronto));
+  const visitante = `198.51.100.${Math.ceil(Math.random() * 250)}`; // sorteado, para testes seguidos não esbarrarem no limite de tentativas
+  const vercel = http.createServer((req, res) => void atender(req, res));
+  http.Server.prototype.listen = abrir;
+  await new Promise<void>((pronto) => void vercel.listen(0, '127.0.0.1', pronto));
+  const pedir = async (rota: string, corpo?: object) => {
+    const r = await fetch(`http://127.0.0.1:${(vercel.address() as AddressInfo).port}${rota}`, { method: corpo ? 'POST' : 'GET', body: corpo && JSON.stringify(corpo), headers: { connection: 'close', 'content-type': 'application/json', 'x-cortecerto-chave': 'chave-so-do-teste', 'x-cortecerto-visitante': visitante }, signal: AbortSignal.timeout(8000) });
+    return [r.status, await r.json()] as [number, { erro?: string }];
+  };
   try {
-    const pedir = (rota: string) => fetch(`http://127.0.0.1:${(porta.address() as AddressInfo).port}${rota}`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(8000) });
-    const saude = await pedir('/saude');
-    assert.deepEqual([saude.status, await saude.json()], [200, { ok: true }]);
-    assert.equal((await pedir('/docs')).status, 404); // na internet, a página das rotas não abre
-  } finally { porta.close(); }
+    // sem uma variável, avisa em vez de deixar esperando, e se recupera quando ela aparece
+    delete process.env.DATABASE_URL;
+    assert.deepEqual(await pedir('/saude'), [500, { erro: 'O servidor não ligou. O motivo está no log.' }]);
+    process.env.DATABASE_URL = banco;
+    assert.deepEqual(await pedir('/saude'), [200, { ok: true }]);
+    assert.equal((await pedir('/docs'))[0], 404); // na internet, a página das rotas não abre
+    assert.equal((await pedir('/sessao', { email: 'ninguem@teste.test', senha: 'nao-e-essa' }))[0], 401); // o corpo do pedido chega inteiro
+  } finally { vercel.close(); }
 });
