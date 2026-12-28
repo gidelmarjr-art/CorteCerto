@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Opcoes } from '@/components/agendar/Opcoes';
 import { Carrossel } from '@/components/produtos/Carrossel';
+import { FotoProduto } from '@/components/produtos/FotoProduto';
 import { Separar } from '@/components/produtos/Separar';
 import { useCadastro } from '@/components/ui/Cadastro';
 import { fios } from '@/lib/dados';
 import type { Fio } from '@/lib/tipos';
 import { reais } from '@/lib/tempo';
+import { juntar } from '@/lib/texto';
 
 const SAIDA = [0.23, 1, 0.32, 1] as const;
 
@@ -16,12 +18,14 @@ export function Vitrine() {
   const { barbeiros, produtos } = useCadastro();
   const [fio, setFio] = useState<Fio | 'todos'>('todos');
   const [uso, setUso] = useState(false);
-  const lista = produtos.filter((p) => fio === 'todos' || p.fios.includes(fio)), escolhido = fios.find((f) => f.id === fio), titulo = escolhido ? `${lista.length} produtos para ${escolhido.para}` : 'A linha completa';
+  // um tipo de fio sem nenhum produto não vira botão
+  const comProduto = fios.filter((f) => produtos.some((p) => p.fios.includes(f.id)));
+  const lista = produtos.filter((p) => fio === 'todos' || p.fios.includes(fio)), escolhido = fios.find((f) => f.id === fio), titulo = escolhido ? `${lista.length} ${lista.length === 1 ? 'produto' : 'produtos'} para ${escolhido.para}` : 'A linha completa';
   return (
     <>
       <section aria-labelledby="t-fio" className="px-margem pt-[clamp(56px,7vw,112px)]">
         <h2 id="t-fio">Qual é o seu fio?</h2>
-        <Opcoes<Fio | 'todos'> rotulo="Tipo de fio" valor={fio} aoEscolher={setFio} itens={[{ id: 'todos' }, ...fios]} className="fios" classeItem="escolha fio group"
+        <Opcoes<Fio | 'todos'> rotulo="Tipo de fio" valor={fio} aoEscolher={setFio} itens={[{ id: 'todos' }, ...comProduto]} className="fios" classeItem="escolha fio group"
           desenha={(id) => {
             const f = fios.find((x) => x.id === id);
             return f
@@ -39,17 +43,17 @@ export function Vitrine() {
         <ul className="mt-6 grid grid-cols-3 gap-x-4 gap-y-14 xl:grid-cols-4">
           <AnimatePresence mode="popLayout" initial={false}>
             {lista.map((p) => {
-              const deQuem = barbeiros.find((b) => b.favorito.produto === p.id);
+              const deQuem = juntar(barbeiros.filter((b) => b.favorito.produto === p.id).map((b) => b.nome));
               return (
                 <motion.li key={p.id} layout="position" id={p.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.35, ease: SAIDA }} className="produto group flex min-w-0 flex-col">
-                  <div className="aspect-4/5 overflow-clip rounded-painel bg-gelo2"><img src={`/img/${p.id}.webp`} alt={p.imagem} width={880} height={1100} loading="lazy" className="produto-foto" /></div>
+                  <div className="aspect-4/5 overflow-clip rounded-painel bg-gelo2"><FotoProduto produto={p} alt={p.imagem} className="produto-foto" /></div>
                   <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <h3 className="text-[clamp(1.25rem,1.7vw,1.75rem)] leading-[1.05]">{p.nome}</h3>
                     <p className="font-semibold tabular-nums">{reais(p.preco)}</p>
                   </div>
                   <p className="mt-2 font-medium text-pretty">{p.frase}</p>
                   <p className="mt-2 text-pretty text-cinza">{p.uso}</p>
-                  <p className="mt-2 mb-4 text-cinza">{p.medida}{deQuem && `. Favorito de ${deQuem.nome}`}</p>
+                  <p className="mt-2 mb-4 text-cinza">{p.medida}{deQuem && `. Favorito de ${deQuem}`}</p>
                   <div className="mt-auto"><Separar produto={p} /></div>
                 </motion.li>
               );

@@ -1,6 +1,7 @@
 'use client';
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue, type PanInfo } from 'motion/react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { enderecoFoto } from '@/lib/fotos';
 import type { Produto } from '@/lib/tipos';
 import { reais } from '@/lib/tempo';
 import { Separar } from './Separar';
@@ -43,17 +44,17 @@ export function Carrossel({ titulo, itens, extra }: { titulo: ReactNode; itens: 
   return (
     <div role="group" aria-roledescription="carrossel" aria-label="Produtos" className={`carrossel md:hidden ${CLASSE[p.fundo]}`} data-cor={p.fundo} onKeyDown={tecla}>
       {titulo}
-      <motion.div className="palco-produto" aria-hidden="true" onPanStart={comeca} onPan={anda} onPanEnd={solta}>
+      <motion.div className="palco-produto" aria-hidden="true" {...(n > 1 && { onPanStart: comeca, onPan: anda, onPanEnd: solta })}>
         {itens.map(({ produto }, i) => <Peca key={produto.id} produto={produto} i={i} n={n} pos={pos} aoTocar={() => { if (!arrastou.current) ir(destino.current + Math.round(longe(i, destino.current, n))); }} />)}
       </motion.div>
       <p className="sr-only" aria-live="polite">{p.nome}, {atual + 1} de {n}</p>
       <div className="carrossel-texto">
-        <button type="button" aria-label="Produto anterior" onClick={() => ir(destino.current - 1)} className="seta"><Seta /></button>
+        <button type="button" aria-label="Produto anterior" disabled={n < 2} onClick={() => ir(destino.current - 1)} className="seta"><Seta /></button>
         <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="min-w-0 flex-1 text-center">
           <h3 className="text-[clamp(1.25rem,5.7vw,1.875rem)] leading-[1.1]">{p.nome}, <span className="whitespace-nowrap">{reais(p.preco)}</span></h3>
           <p className="mx-auto mt-2 max-w-[19rem] text-balance">{frase}</p>
         </motion.div>
-        <button type="button" aria-label="Próximo produto" onClick={() => ir(destino.current + 1)} className="seta"><Seta vai /></button>
+        <button type="button" aria-label="Próximo produto" disabled={n < 2} onClick={() => ir(destino.current + 1)} className="seta"><Seta vai /></button>
       </div>
       <div className="mt-5 flex flex-col items-center px-margem"><Separar key={p.id} produto={p} />{extra(p)}</div>
     </div>
@@ -69,8 +70,9 @@ function Peca({ produto: p, i, n, pos, aoTocar }: { produto: Produto; i: number;
   return (
     <motion.div className="peca" style={{ zIndex: camada }}>
       <motion.span className={`peca-nome ${/[^a-z]/i.test(p.curto) ? 'peca-acento' : ''}`} style={{ transform: nomeLugar, opacity: nomeSome, '--letras': p.curto.length } as never}>{p.curto}</motion.span>
-      <motion.div className="peca-foto" style={{ transform: lugar, opacity: some }} onClick={aoTocar}>
-        <img src={`/img/solo-${p.id}.webp`} alt="" loading="lazy" draggable={false} className={p.deitado ? 'peca-larga' : 'peca-alta'} />
+      <motion.div className={`peca-foto ${p.foto ? '' : 'peca-vazia'}`} style={{ transform: lugar, opacity: some }} onClick={aoTocar}>
+        {p.solo ? <img src={enderecoFoto(p.solo)} alt="" loading="lazy" draggable={false} className={p.deitado ? 'peca-larga' : 'peca-alta'} />
+          : p.foto && <img src={enderecoFoto(p.foto)} alt="" loading="lazy" draggable={false} className="peca-cartao" />}
       </motion.div>
     </motion.div>
   );

@@ -31,7 +31,7 @@ after(async () => { await app.close(); await banco.end(); });
 beforeEach(() => banco.query('delete from agendamentos'));
 
 const pega = (u: string, comLogin = false) => app.inject({ url: u, headers: comLogin ? { cookie } : {} });
-const manda = (method: 'POST' | 'PATCH' | 'DELETE', u: string, payload?: object, comLogin = true) => app.inject({ method, url: u, payload, headers: comLogin ? { cookie } : {} });
+const manda = (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', u: string, payload?: object, comLogin = true) => app.inject({ method, url: u, payload, headers: comLogin ? { cookie } : {} });
 const pedido = (x: object = {}) => ({ barbeiroId: 'rafa', servicoId: 'degrade', cliente: 'Cliente Teste', telefone: '(11) 99999-8888', inicio: '2099-03-04T14:00', ...x });
 const reserva = (x: object = {}) => manda('POST', '/agendamentos', pedido(x), false);
 
@@ -108,10 +108,10 @@ test('/vagas bate com /horarios e só traz quem pode atender', async () => {
 
 test('o que é do dono pede login', async () => {
   const { id } = (await reserva()).json();
-  for (const [m, u, c] of [['PATCH', `/agendamentos/${id}`, { status: 'concluido' }], ['POST', '/servicos', {}], ['PATCH', '/barbeiros/rafa', { folga: 1 }], ['DELETE', '/produtos/shampoo', undefined]] as const) {
+  for (const [m, u, c] of [['PATCH', `/agendamentos/${id}`, { status: 'concluido' }], ['POST', '/servicos', {}], ['PATCH', '/barbeiros/rafa', { folga: 1 }], ['DELETE', '/produtos/shampoo', undefined], ['PUT', '/servicos/ordem', { ids: ['degrade'] }], ['DELETE', '/dias-fechados/2099-12-25', undefined]] as const) {
     const r = await manda(m, u, c, false); assert.equal(r.statusCode, 401, `${m} ${u}`);
   }
-  assert.equal((await pega('/agendamentos/rafa?data=2099-03-04')).statusCode, 401);
+  for (const u of ['/agendamentos/rafa?data=2099-03-04', '/agendamentos/fora-do-horario', '/cadastro']) assert.equal((await pega(u)).statusCode, 401, u);
   assert.equal((await pega('/barbeiros')).json()[0].folga, 2); assert.equal((await pega('/produtos')).json().length, 8);
   const l = (await pega('/agendamentos/rafa?data=2099-03-04', true)).json();
   assert.equal(l.length, 1); assert.equal('codigo' in l[0] || 'codigo_hash' in l[0], false);
@@ -131,7 +131,8 @@ test('cadastro: cria, muda, tira e recusa o que não serve', async () => {
   const novo = { id: 'sobrancelha', nome: 'Sobrancelha', frase: 'Na navalha.', duracao: 15, preco: 25.5, ferramenta: 'navalha' };
   assert.equal((await manda('POST', '/servicos', novo)).statusCode, 201); assert.equal((await manda('POST', '/servicos', novo)).statusCode, 409);
   assert.equal((await pega('/servicos')).json().at(-1).id, 'sobrancelha');
-  assert.equal((await manda('PATCH', '/servicos/sobrancelha', { preco: 30 })).json().preco, 30);
+  for (const preco of [19.99, 8.2, 30]) assert.equal((await manda('PATCH', '/servicos/sobrancelha', { preco })).json().preco, preco);
+  assert.equal((await manda('PATCH', '/servicos/sobrancelha', { preco: 19.999 })).statusCode, 422);
   assert.equal((await manda('PATCH', '/servicos/sobrancelha', {})).statusCode, 422); assert.equal((await manda('PATCH', '/servicos/sobrancelha', { preco: -1 })).statusCode, 422);
   assert.equal((await manda('PATCH', '/servicos/sobrancelha', { 'nome = nome; --': 'x' })).statusCode, 422); assert.equal((await manda('PATCH', '/servicos/nenhum', { preco: 1 })).statusCode, 404);
   assert.equal((await manda('DELETE', '/servicos/sobrancelha')).statusCode, 204); assert.equal((await pega('/servicos')).json().some((s: { id: string }) => s.id === 'sobrancelha'), false);
@@ -154,6 +155,94 @@ test('barbeiro com horário marcado não sai; sem horário, sai e volta', async 
   assert.equal((await manda('DELETE', '/barbeiros/rafa')).statusCode, 204);
   assert.equal((await reserva({ inicio: '2099-03-04T16:00' })).statusCode, 422); assert.equal((await pega('/barbeiros/rafa/horarios?data=2099-03-04')).statusCode, 404);
   assert.equal((await manda('PATCH', '/barbeiros/rafa', { ativo: true })).statusCode, 200); assert.equal((await pega('/barbeiros')).json()[0].id, 'rafa');
+});
+test('o id sai do nome, sem acento e sem repetir', async () => {
+  const novo = { nome: '  Barba & Bigode ', frase: 'Os dois.', duracao: 30, preco: 45, ferramenta: 'navalha' };
+  const [a, b] = [(await manda('POST', '/servicos', novo)).json(), (await manda('POST', '/servicos', novo)).json()];
+  assert.deepEqual([a.id, a.nome, b.id], ['barba-bigode', 'Barba & Bigode', 'barba-bigode-2']);
+  assert.equal((await manda('POST', '/servicos', { ...novo, nome: '   ' })).statusCode, 422);
+  for (const x of [a, b]) await manda('DELETE', `/servicos/${x.id}`);
+  const dono = (await pega('/cadastro', true)).json();
+  assert.equal(dono.servicos.find((s: { id: string }) => s.id === a.id).ativo, false); assert.equal(dono.produtos.length, 8); assert.equal(dono.barbeiros.length, 4);
+  assert.deepEqual([dono.barbeiros[0].foto, dono.barbeiros[0].recorte, dono.produtos[0].solo], ['/img/rafa.webp', true, '/img/solo-pomada-matte.webp']);
+  await banco.query('delete from servicos where id = any($1)', [[a.id, b.id]]);
+});
+test('a ordem do site é a que o dono mandou', async () => {
+  const ids = async () => (await pega('/barbeiros')).json().map((b: { id: string }) => b.id);
+  assert.equal((await manda('PUT', '/barbeiros/ordem', { ids: ['nando', 'rafa', 'teo', 'duda'] })).statusCode, 204); assert.deepEqual(await ids(), ['nando', 'rafa', 'teo', 'duda']);
+  await manda('PUT', '/barbeiros/ordem', { ids: ['rafa', 'teo', 'duda', 'nando'] }); assert.deepEqual(await ids(), ['rafa', 'teo', 'duda', 'nando']);
+});
+test('não sai do site o que a página inicial usa, nem o último da lista', async () => {
+  const s = await manda('DELETE', '/servicos/degrade'), p = await manda('PATCH', '/produtos/po-modelador', { ativo: false });
+  assert.equal(s.statusCode, 409); assert.match(s.json().erro, /Rafa/); assert.equal(p.statusCode, 409); assert.match(p.json().erro, /favorito de Rafa/);
+  assert.equal((await manda('DELETE', '/produtos/shampoo')).statusCode, 204);
+  assert.equal((await manda('PATCH', '/barbeiros/rafa', { favorito: { produto: 'shampoo', motivo: 'Limpa bem.' } })).statusCode, 422);
+  assert.equal((await pega('/barbeiros')).json()[0].favorito.produto, 'po-modelador');
+  await manda('PATCH', '/produtos/shampoo', { ativo: true });
+  for (const b of ['teo', 'duda', 'nando']) assert.equal((await manda('DELETE', `/barbeiros/${b}`)).statusCode, 204);
+  const ultimo = await manda('DELETE', '/barbeiros/rafa'); assert.equal(ultimo.statusCode, 409); assert.match(ultimo.json().erro, /único barbeiro/);
+  for (const b of ['teo', 'duda', 'nando']) await manda('PATCH', `/barbeiros/${b}`, { ativo: true });
+});
+test('sem folga fixa, atende todos os dias em que a casa abre', async () => {
+  assert.equal((await manda('PATCH', '/barbeiros/rafa', { folga: null })).json().folga, null);
+  assert.ok((await pega('/barbeiros/rafa/horarios?data=2099-03-03')).json().length > 0); assert.equal((await pega('/barbeiros/rafa/horarios?data=2099-03-08')).json().length, 0);
+  await manda('PATCH', '/barbeiros/rafa', { folga: 2 });
+});
+const semana = { 0: null, 1: [540, 1200], 2: [540, 1200], 3: [540, 1200], 4: [540, 1200], 5: [540, 1200], 6: [480, 1080] }, regras = { passo: 30, diasAbertos: 60, antecedencia: 15 };
+test('horário da casa: muda, recusa o que não fecha e avisa quem ficou de fora', async () => {
+  const original = (await pega('/funcionamento')).json();
+  assert.equal((await manda('PUT', '/funcionamento', { horarios: semana, ...regras }, false)).statusCode, 401);
+  assert.equal((await manda('PUT', '/funcionamento', { horarios: { ...semana, 1: [900, 600] }, ...regras })).statusCode, 422);
+  assert.equal((await manda('PUT', '/funcionamento', { horarios: Object.fromEntries(Object.keys(semana).map((d) => [d, null])), ...regras })).statusCode, 422);
+  const { 6: _, ...faltando } = semana; assert.equal((await manda('PUT', '/funcionamento', { horarios: faltando, ...regras })).statusCode, 422);
+
+  const a = (await reserva({ inicio: '2099-03-04T19:00' })).json(); await reserva({ inicio: '2099-03-04T14:00' });
+  const fora = async () => (await pega('/agendamentos/fora-do-horario', true)).json().map((x: { id: string }) => x.id);
+  assert.deepEqual(await fora(), []);
+  assert.equal((await manda('PUT', '/funcionamento', { horarios: { ...semana, 0: [600, 900], 3: [540, 1080] }, ...regras, passo: 20 })).statusCode, 204);
+  const f = (await pega('/funcionamento')).json(); assert.deepEqual([f.horarios['0'], f.horarios['3'], f.passo], [[600, 900], [540, 1080], 20]);
+  assert.deepEqual(await fora(), [a.id]);
+  assert.equal((await manda('PUT', '/funcionamento', { horarios: original.horarios, passo: original.passo, diasAbertos: original.diasAbertos, antecedencia: original.antecedencia })).statusCode, 204);
+  assert.deepEqual((await pega('/funcionamento')).json(), original); assert.deepEqual(await fora(), []);
+  // a folga e o almoço também tiram gente do horário
+  await manda('PATCH', '/barbeiros/rafa', { folga: 3 }); assert.equal((await fora()).length, 2);
+  await manda('PATCH', '/barbeiros/rafa', { folga: 2, almoco: 840 }); assert.equal((await fora()).length, 1);
+  await manda('PATCH', '/barbeiros/rafa', { almoco: 720 });
+});
+test('antecedência maior que um dia também segura o dia seguinte', async () => {
+  await banco.query('update regras set antecedencia = 1500'); // agora são 10h de segunda: abre às 11h de terça
+  const livres = async (d: string) => (await pega(`/barbeiros/teo/horarios?data=${d}`)).json().filter((h: { livre: boolean }) => h.livre).map((h: { hora: string }) => h.hora);
+  assert.deepEqual(await livres('2099-03-02'), []); assert.equal((await livres('2099-03-03'))[0], '11:00');
+  assert.equal((await reserva({ barbeiroId: 'teo', inicio: '2099-03-03T10:00' })).statusCode, 409);
+  await banco.query('update regras set antecedencia = $1', [regras.antecedencia]);
+});
+test('dias fechados: um dia, um período, e reabrir', async () => {
+  const fechados = async () => (await pega('/funcionamento')).json().fechados, antes = await fechados();
+  assert.equal((await manda('POST', '/dias-fechados', { data: '2099-03-04', motivo: 'Reforma' }, false)).statusCode, 401);
+  for (const x of [{ data: '2099-03-01', motivo: 'Já foi' }, { data: '2099-02-30', motivo: 'Não existe' }, { data: '2099-03-04', ate: '2099-03-03', motivo: 'Ao contrário' }, { data: '2099-03-04', ate: '2099-12-03', motivo: 'Longo demais' }, { data: '2099-03-04', motivo: ' ' }]) assert.equal((await manda('POST', '/dias-fechados', x)).statusCode, 422, x.motivo);
+  await reserva();
+  assert.equal((await manda('POST', '/dias-fechados', { data: '2099-03-04', ate: '2099-03-06', motivo: 'Reforma' })).statusCode, 204);
+  assert.deepEqual(await fechados(), [...antes, '2099-03-04', '2099-03-05', '2099-03-06']);
+  assert.equal((await reserva({ inicio: '2099-03-05T14:00' })).statusCode, 422); assert.equal((await pega('/agendamentos/fora-do-horario', true)).json().length, 1);
+  assert.deepEqual((await pega('/cadastro', true)).json().diasFechados.at(-1), { data: '2099-03-06', motivo: 'Reforma' });
+  assert.equal((await manda('DELETE', '/dias-fechados/2099-03-04?ate=2099-03-06')).statusCode, 204); assert.equal((await manda('DELETE', '/dias-fechados/2099-03-04')).statusCode, 404);
+  assert.deepEqual(await fechados(), antes);
+});
+test('fotos: guarda, mostra e recusa o que não é imagem', async () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const envia = (payload: Buffer, tipo = 'image/png', h: object = { cookie }) => app.inject({ method: 'POST', url: '/fotos', payload, headers: { 'content-type': tipo, ...h } });
+  assert.equal((await envia(png, 'image/png', {})).statusCode, 401);
+  const r = await envia(png), { foto } = r.json(); assert.equal(r.statusCode, 201); assert.equal((await envia(png)).json().foto, foto);
+  // o tipo vem do conteúdo: uma página disfarçada de foto não entra
+  assert.equal((await envia(Buffer.from('<html><script>alert(1)</script>'))).statusCode, 422); assert.equal((await envia(png, 'text/html')).statusCode, 415);
+  assert.equal((await envia(Buffer.concat([png, Buffer.alloc(2_100_000)]))).statusCode, 413);
+  const v = await pega(foto); assert.deepEqual([v.statusCode, v.headers['content-type'], v.headers['x-content-type-options']], [200, 'image/png', 'nosniff']); assert.match(String(v.headers['cache-control']), /immutable/); assert.deepEqual(v.rawPayload, png);
+  assert.equal((await pega('/fotos/00000000000000000000000000000000')).statusCode, 404);
+  assert.equal((await manda('PATCH', '/barbeiros/rafa', { foto: 'https://outro-site.test/x.png' })).statusCode, 422);
+  assert.equal((await manda('PATCH', '/barbeiros/rafa', { foto, recorte: false })).json().foto, foto);
+  // em uso fica; esquecida, sai na próxima vez que alguém enviar uma foto
+  await banco.query("update fotos set enviada_em = now() - interval '8 days'"); const outra = Buffer.concat([png, Buffer.from('x')]); await envia(outra); assert.equal((await pega(foto)).statusCode, 200);
+  await manda('PATCH', '/barbeiros/rafa', { foto: '/img/rafa.webp', recorte: true }); await envia(outra); assert.equal((await pega(foto)).statusCode, 404);
 });
 test('todas as tabelas ficam fechadas para a API pública do Supabase', async () => {
   const { rows } = await banco.query("select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");

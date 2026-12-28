@@ -38,17 +38,20 @@ O `preparar` pode rodar de novo quando quiser: ele não desfaz mudanças no cada
 
 ```text
 banco/
-  001-estrutura.sql   as tabelas. Para mudar algo, crie o 002: um arquivo já aplicado não muda
+  001-estrutura.sql   as tabelas
+  002-fotos-e-folga.sql  fotos enviadas pelo painel e barbeiro sem folga fixa
   catalogo.json       dados iniciais, gravados só em banco vazio
 src/
   servidor.ts         liga tudo e abre a porta
   app.ts              monta as rotas, os erros e os limites
   agenda.ts           o cálculo dos horários livres
   esquemas.ts         o formato de tudo o que entra e sai
-  rotas/              cadastros, agenda, agendamentos e sessão
+  rotas/              cadastros, fotos, agenda, agendamentos e sessão
   tarefas/            o que os comandos preparar e exemplos fazem
 testes/
 ```
+
+Para mudar as tabelas, crie o próximo arquivo em `banco/`, como `003-o-que-muda.sql`. O servidor aplica os que faltam quando sobe. Um arquivo já aplicado não muda mais.
 
 ## Rotas
 
@@ -56,13 +59,19 @@ testes/
 | --------------------------------------------- | -------- | --------------------------------------------------------- |
 | `GET /servicos`, `/barbeiros`, `/produtos`    | Todos    | As listas do site                                         |
 | `POST`, `PATCH` e `DELETE` nas mesmas rotas   | Dono     | Criar, mudar e tirar                                      |
-| `GET /funcionamento`                          | Todos    | Horário da casa, feriados e regras de reserva             |
+| `PUT /servicos/ordem` (e nas outras duas)     | Dono     | Mudar a ordem no site                                     |
+| `GET /cadastro`                               | Dono     | Tudo de uma vez, com o que está fora do site              |
+| `POST /fotos` e `GET /fotos/{id}`             | Dono envia, todos veem | JPG, PNG ou WebP de até 2 MB                |
+| `GET /funcionamento`                          | Todos    | Horário da casa, dias fechados e regras de reserva        |
+| `PUT /funcionamento`                          | Dono     | Mudar o horário da semana e as regras                     |
+| `POST /dias-fechados` e `DELETE /dias-fechados/{data}` | Dono | Fechar ou reabrir um dia ou período de até 90 dias  |
 | `GET /barbeiros/{id}/horarios?data=&servico=` | Todos    | `{ hora, livre }[]`                                       |
-| `GET /vagas?servico=&barbeiro=`               | Todos    | Tudo o que está livre nos próximos 60 dias                |
+| `GET /vagas?servico=&barbeiro=`               | Todos    | Tudo o que está livre no período aberto                   |
 | `POST /agendamentos`                          | Todos    | A reserva e o código para cancelar, ou `409` se já ocuparam |
 | `POST /agendamentos/{id}/cancelar`            | Cliente  | Cancela com o código recebido na reserva                  |
 | `GET /agendamentos/{barbeiro_id}?data=`       | Dono     | A agenda do dia, com nome e telefone                      |
 | `PATCH /agendamentos/{id}`                    | Dono     | Concluir, marcar falta, cancelar ou voltar atrás          |
+| `GET /agendamentos/fora-do-horario`           | Dono     | Quem marcou num horário que deixou de atender             |
 | `POST`, `GET` e `DELETE /sessao`              | Dono     | Entrar, conferir e sair                                   |
 
 Todo erro vem como `{ "erro": "mensagem para mostrar" }`.
@@ -73,7 +82,9 @@ Todo erro vem como `{ "erro": "mensagem para mostrar" }`.
 - **Conflito é sobreposição, não só hora igual.** Um corte de 1h às 14h ocupa também as 14h30.
 - **Um horário só está livre se o serviço inteiro couber** antes do próximo cliente, do almoço e do fechamento.
 - **Preço e duração ficam guardados na reserva.** Mudar a tabela de preços não muda o que já foi marcado nem o total dos dias passados.
-- **Tirar não apaga.** O item some do site e continua no histórico. Um barbeiro com horário marcado só sai depois que esses horários forem cancelados ou concluídos.
+- **Tirar não apaga.** O item some do site e continua no histórico. Um barbeiro com horário marcado só sai depois que esses horários forem cancelados ou concluídos. O último de cada lista, o serviço do corte de um barbeiro e o produto favorito de alguém também não saem.
+- **Mudar o horário não cancela ninguém.** Quem já tinha marcado continua na agenda, e o painel avisa até o dono cancelar ou voltar atrás.
+- **As fotos ficam no banco**, para a hospedagem não precisar guardar arquivos. As que ninguém usa somem depois de 7 dias.
 - **Tudo no horário de Brasília**, esteja o servidor onde estiver.
 
 ## Segurança

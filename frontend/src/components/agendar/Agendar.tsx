@@ -2,9 +2,10 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { buscarVagas, criarAgendamento, ouvirAgenda } from '@/lib/api';
+import { FotoProduto } from '@/components/produtos/FotoProduto';
 import { useCadastro } from '@/components/ui/Cadastro';
 import { mascaraTelefone } from '@/lib/contato';
-import { agora, dataLonga, diaDaSemana, ehData, expediente, falaDia, falaDuracao, falaHora, mesCurto, nomeDoDia, numeroDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
+import { agora, dataLonga, diaDaSemana, ehData, expediente, falaDia, falaDuracao, falaHora, mesCurto, naSemana, numeroDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
 import { esvaziar, separar, useSacola } from '@/lib/sacola';
 import { ErroApi, type Reserva, type Vagas } from '@/lib/tipos';
 import { Calendario } from './Calendario';
@@ -50,7 +51,7 @@ export function Agendar() {
   useEffect(() => {
     if (!data || aberto(data)) return;
     const novo = dias.find((d) => d > data && aberto(d)) ?? dias.find(aberto);
-    if (novo && barbeiro) { setData(novo); setHora(undefined); setAviso(`${barbeiro.nome} folga na ${nomeDoDia(barbeiro.folga)}. Passamos para ${falaDia(novo)}, dia ${numeroDoDia(novo)}.`); }
+    if (novo && barbeiro) { setData(novo); setHora(undefined); setAviso(`${barbeiro.nome} folga ${naSemana(barbeiro.folga ?? 0)}. Passamos para ${falaDia(novo)}, dia ${numeroDoDia(novo)}.`); }
   }, [aberto, barbeiro, data, dias]);
 
   // o calendário inteiro vem de uma vez: trocar de dia ou de mês não espera nada
@@ -128,7 +129,7 @@ export function Agendar() {
 
         <section aria-labelledby="t-barbeiro">
           <h2 id="t-barbeiro" className="text-h3">Barbeiro</h2>
-          <Opcoes rotulo="Barbeiro" valor={barbeiroId} aoEscolher={(id) => { setBarbeiro(id); setAviso(''); }} itens={[{ id: QUALQUER }, ...barbeiros]} className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" classeItem="escolha flex min-h-22 flex-col justify-center px-5 py-3 text-left first:max-sm:col-span-2"
+          <Opcoes rotulo="Barbeiro" valor={barbeiroId} aoEscolher={(id) => { setBarbeiro(id); setAviso(''); }} itens={[{ id: QUALQUER }, ...barbeiros]} className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))]" classeItem="escolha flex min-h-22 flex-col justify-center px-5 py-3 text-left first:max-sm:col-span-2"
             desenha={(id) => { const b = barbeiros.find((x) => x.id === id); return <><span className="text-lead font-semibold">{b?.nome ?? 'Quem estiver livre'}</span><span className="text-peq">{b?.especialidade ?? 'Mais horários'}</span></>; }} />
         </section>
 
@@ -185,7 +186,7 @@ export function Agendar() {
             <ul className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {separados.map(({ produto: p, quantos }) => (
                 <li key={p.id} className="flex items-center gap-4 rounded-[20px] bg-white p-2.5 pr-3">
-                  <img src={`/img/${p.id}.webp`} alt="" width={880} height={1100} className="h-20 w-16 shrink-0 rounded-xl object-cover" />
+                  <span className="h-20 w-16 shrink-0 overflow-clip rounded-xl bg-gelo2"><FotoProduto produto={p} /></span>
                   <p className="min-w-0 flex-1 leading-snug"><span className="block font-semibold">{p.nome}</span>{quantos > 1 && `${quantos} por `}{reais(quantos * p.preco)}</p>
                   <button type="button" aria-label={`Tirar ${p.nome}`} onClick={() => separar(p.id, 0)} className="botao botao-2 min-h-11 px-4 text-peq">Tirar</button>
                 </li>

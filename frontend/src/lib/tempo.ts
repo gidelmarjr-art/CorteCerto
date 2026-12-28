@@ -17,6 +17,8 @@ export const ehData = (t: string | null | undefined): t is string => !!t && /^\d
 export const somaDias = (data: string, n: number) => { const d = utc(data); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const diaDaSemana = (data: string) => utc(data).getUTCDay();
 export const nomeDoDia = (dia: number) => DIAS[dia] ?? '';
+/** "na segunda", "no sábado" */
+export const naSemana = (dia: number) => `${dia === 0 || dia === 6 ? 'no' : 'na'} ${nomeDoDia(dia)}`;
 export const numeroDoDia = (data: string) => utc(data).getUTCDate();
 /** Das quantas às quantas a casa abre nessa data; null se não abre. */
 export const expediente = (data: string, f: Funcionamento): Faixa => (f.fechados.includes(data) ? null : f.horarios[diaDaSemana(data)] ?? null);
@@ -51,7 +53,8 @@ export function falaDia(data: string, hoje = agora().data) {
   if (data === somaDias(hoje, 1)) return 'amanhã';
   return nomeDoDia(diaDaSemana(data));
 }
-export const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR')}`;
+/** "R$ 45" ou "R$ 49,90" */
+export const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 })}`;
 
 export const semana = ({ horarios }: Funcionamento) => [1, 2, 3, 4, 5, 6, 0].map((dia) => {
   const f = horarios[dia];
@@ -63,9 +66,10 @@ export function situacao(casa: Funcionamento): { aberto: boolean; texto: string;
   const { data, min } = agora(), dia = diaDaSemana(data), hoje = expediente(data, casa);
   if (hoje && min >= hoje[0] && min < hoje[1]) return { aberto: true, texto: `Aberto agora, até ${falaHora(hoje[1])}`, dia };
   if (hoje && min < hoje[0]) return { aberto: false, texto: `Fechado agora, abre às ${falaHora(hoje[0])}`, dia };
-  for (let i = 1; i <= 7; i++) {
+  // em recesso, a próxima abertura pode estar a semanas daqui: aí o dia da semana sozinho confunde
+  for (let i = 1; i <= 90; i++) {
     const d = somaDias(data, i), f = expediente(d, casa);
-    if (f) return { aberto: false, texto: `Fechado agora, abre ${falaDia(d, data)} às ${falaHora(f[0])}`, dia };
+    if (f) return { aberto: false, texto: `Fechado agora, abre ${i < 7 ? falaDia(d, data) : `em ${numeroDoDia(d)} de ${mes(d)}`} às ${falaHora(f[0])}`, dia };
   }
   return { aberto: false, texto: 'Fechado', dia };
 }

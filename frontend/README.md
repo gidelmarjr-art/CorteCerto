@@ -35,22 +35,27 @@ src/
     page.tsx          página inicial, com a ordem das seções
     produtos/         página da linha de produtos
     agendar/          página do agendamento
-    painel/           painel da barbearia
+    painel/           painel da barbearia, com uma pasta por tela
     globals.css       cores, tamanhos de texto e animações em CSS
   components/
     layout/           topo e rodapé
     secoes/           uma seção da página inicial por arquivo
     produtos/         vitrine, carrossel do celular, botão de separar e barra da sacola
     agendar/          formulário, calendário e confirmação
-    painel/           login e agenda do dia
+    painel/           login, agenda do dia e telas de cadastro
     ui/               peças menores e o acesso ao cadastro, em Cadastro.tsx
   lib/
     dados.ts          textos fixos: contatos, tipos de fio e dúvidas
     cadastro.ts       serviços, barbeiros, produtos e horário da casa, lidos no servidor
-    api.ts            agenda, reservas e login, chamados pelo navegador
+    api.ts            agenda, reservas, login e cadastros, chamados pelo navegador
+    acoes.ts          atualiza o site assim que o dono salva
+    imagem.ts         reduz a foto e apara o fundo antes de enviar
+    fotos.ts          endereço de uma foto, do site ou enviada pelo painel
+    feriados.ts       feriados nacionais, inclusive os que mudam de data
     endereco.ts       onde está o back end
     tipos.ts          formato do que o back end devolve
     tempo.ts          datas e horas, sempre no horário de Brasília
+    texto.ts          listas de nomes e títulos que encolhem para caber
     proximo.ts        cálculo da próxima vaga
     contato.ts        links do WhatsApp e do mapa
     sacola.ts         produtos separados, guardados no navegador
@@ -60,7 +65,7 @@ estudio/              modelos 3D das imagens (não vai para produção)
 
 ## Conversa com o back end
 
-- **Cadastro:** `src/app/layout.tsx` lê serviços, barbeiros, produtos e horários no servidor, e as telas usam `useCadastro()`. Uma mudança no banco aparece no site em cerca de um minuto.
+- **Cadastro:** `src/app/layout.tsx` lê serviços, barbeiros, produtos e horários no servidor, e as telas usam `useCadastro()`. O que é salvo no painel aparece na hora. Uma mudança feita direto no banco leva cerca de um minuto.
 - **Agenda e reservas:** o navegador chama `/api/...`, e o `next.config.ts` repassa ao back end. Por ser o mesmo endereço do site, o login do painel fica num cookie protegido.
 - **Atualização:** as telas com horários consultam de novo a cada 30 segundos e quando a pessoa volta para a aba.
 - **Erros:** `409` é horário preenchido por outra pessoa, e `401` leva o painel de volta ao login. Nos demais, a tela mostra a mensagem que o back end mandou.
@@ -76,23 +81,34 @@ estudio/              modelos 3D das imagens (não vai para produção)
 - **Com "reduzir movimento" ligado:** os postes ficam parados, nada fica preso na rolagem e a frase vira uma faixa azul logo abaixo.
 - **Cabeçalho:** `src/components/layout/Topo.tsx` fica sempre fixo e vira uma barra compacta ao descer. As medidas estão em `globals.css`, na parte "Topo".
 
+## Painel
+
+As telas são Agenda, Serviços, Barbeiros, Produtos e Horários. As três do meio usam a mesma peça (`src/components/painel/Tela.tsx`): a lista de um lado e o formulário do outro. No celular aparece um de cada vez.
+
+- **Salvar:** `useFormulario`, em `formulario.tsx`, guarda o que foi digitado até a pessoa salvar ou descartar. Trocar de tela ou precisar entrar de novo não perde nada, mas fechar a aba perde, e o navegador avisa antes.
+- **Tirar do site:** o item vai para o grupo "Fora do site" e pode voltar. Nada é apagado.
+- **Fotos:** a foto é reduzida no aparelho antes de subir. Com fundo transparente ela aparece recortada, e com fundo comum preenche o quadro. Sem foto, o produto mostra o nome e o barbeiro fica só com o texto.
+- **Feriados:** a tela Horários lista os nacionais dos próximos 12 meses. A casa abre em todos, a não ser nos que o dono fechar.
+- **Quem já tinha marcado:** se uma mudança de horário, folga ou feriado deixar um cliente sem atendimento, um aviso aparece no alto do painel, com link para cada um, até o dono cancelar ou voltar atrás.
+
 ## Barbeiros e calendário
 
-- **Barbeiros:** cada painel de `src/components/secoes/Barbeiros.tsx` lê um barbeiro do cadastro. O campo `corte` tem o nome do corte, a explicação, a descrição da imagem e o serviço que o botão já deixa escolhido. A imagem é `public/img/<id>.webp`. Para usar uma foto no lugar do busto, salve com o mesmo nome, fundo transparente e proporção 45:42.
+- **Barbeiros:** cada painel de `src/components/secoes/Barbeiros.tsx` lê um barbeiro do cadastro. O campo `corte` tem o nome do corte, a explicação, a descrição da imagem e o serviço que o botão já deixa escolhido. A foto troca no painel, em qualquer proporção. Com número ímpar de barbeiros, o último ocupa a largura toda.
 - **Calendário:** `src/components/agendar/Calendario.tsx` mostra o mês inteiro. Cada dia traz a primeira vaga e quantas ainda há; em telas estreitas, um a três pontos fazem esse papel. Setas, Home, End, Page Up e Page Down andam pelos dias.
-- **Período aberto:** `dias_abertos`, na tabela `regras` do banco, é quantos dias à frente dá para agendar.
+- **Período aberto:** quantos dias à frente dá para agendar é uma das regras da tela Horários.
 
 ## Produtos
 
-- **Dados:** a lista vem da tabela `produtos`. A foto é `public/img/<id>.webp`, na proporção 4:5. Para usar a foto de um produto real, salve com o mesmo nome.
-- **Favoritos:** a seção da página inicial (`src/components/secoes/Favoritos.tsx`) lê o campo `favorito` de cada barbeiro. A foto é uma só, com os quatro produtos na ordem dos barbeiros. Ao trocar um favorito, refaça `favoritos.webp`.
-- **Celular:** até 900 px de largura, os favoritos e a linha viram um carrossel de um produto por vez (`src/components/produtos/Carrossel.tsx`). Ele passa com o dedo, com as setas ou tocando no vizinho, e dá a volta. No cadastro, `curto` é o nome gigante atrás do produto, `fundo` é a cor da tela e `deitado` marca embalagens mais largas que altas. A imagem é `public/img/solo-<id>.webp`, sem fundo.
+- **Dados:** a lista vem do painel. As fotos dos oito produtos de amostra estão em `public/img`, e as enviadas pelo painel ficam no banco.
+- **Favoritos:** a seção da página inicial (`src/components/secoes/Favoritos.tsx`) lê o campo `favorito` de cada barbeiro. Com os quatro de amostra, a foto é uma só (`favoritos.webp`). Quando um favorito muda, cada produto passa a mostrar a própria foto. Um produto preferido por dois barbeiros aparece uma vez, com os dois nomes.
+- **Foto da linha:** a do alto de `/produtos` (`linha.webp`) é fixa e mostra os oito de amostra. Troque quando a linha real estiver definida.
+- **Celular:** até 900 px de largura, os favoritos e a linha viram um carrossel de um produto por vez (`src/components/produtos/Carrossel.tsx`). Ele passa com o dedo, com as setas ou tocando no vizinho, e dá a volta. A palavra gigante atrás do produto e a cor da tela são escolhidas no painel. A foto sem fundo aparece solta, e a comum, dentro de um cartão.
 - **Tipo de fio:** as mechas de `src/components/produtos/Vitrine.tsx` filtram a lista pelo campo `fios` de cada produto.
 - **Sacola:** nada é cobrado no site. O que foi separado fica no navegador e segue por dois caminhos: junto com o agendamento, e aparece no painel ao abrir o atendimento, ou em uma mensagem pronta no WhatsApp.
 
 ## Trocar o conteúdo
 
-Contatos e dúvidas ficam em `src/lib/dados.ts`. Serviços, produtos, preços, barbeiros, horários e feriados ficam no banco. Serviços, produtos e barbeiros mudam pelas rotas, em `http://localhost:3333/docs`, e horários e feriados, direto nas tabelas `funcionamento` e `dias_fechados`. Os títulos ficam em cada seção, em `src/components/secoes`.
+Serviços, produtos, preços, barbeiros, fotos, horários e feriados mudam no painel. Contatos e dúvidas ficam em `src/lib/dados.ts`, e os títulos, em cada seção, em `src/components/secoes`.
 
 ## Imagens em 3D
 

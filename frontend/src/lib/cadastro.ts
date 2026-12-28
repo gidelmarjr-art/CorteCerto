@@ -2,8 +2,11 @@
 import { API } from './endereco';
 import type { Barbeiro, Cadastro, Funcionamento, Produto, Servico } from './tipos';
 
+/** A marca que o painel usa para mandar o site ler tudo de novo depois de uma mudança. */
+export const CADASTRO = 'cadastro';
+
 async function ler<T>(rota: string): Promise<T> {
-  const r = await fetch(`${API}${rota}`, { next: { revalidate: 60 } }).catch((e: unknown) => { throw new Error(`O back end não respondeu em ${API}. Suba-o antes do site ou confira API_URL.`, { cause: e }); });
+  const r = await fetch(`${API}${rota}`, { next: { revalidate: 60, tags: [CADASTRO] } }).catch((e: unknown) => { throw new Error(`O back end não respondeu em ${API}. Suba-o antes do site ou confira API_URL.`, { cause: e }); });
   if (!r.ok) throw new Error(`O back end respondeu ${r.status} em ${rota}.`);
   return r.json() as Promise<T>;
 }

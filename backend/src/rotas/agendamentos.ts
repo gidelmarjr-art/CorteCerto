@@ -5,7 +5,7 @@ import type { Rotas } from '../contexto.ts';
 import { codigoDoBanco, ErroApi, SOBREPOSTO } from '../erros.ts';
 import { Agendamento, Data, Erro, Id, NovoAgendamento, Reservado, Status, Vazio, type Agendamento as Marcado } from '../esquemas.ts';
 import { novoCodigo, resumo } from '../senha.ts';
-import { ehData, FUSO } from '../tempo.ts';
+import { ehData, FUSO, paraHora, paraMin } from '../tempo.ts';
 import { soDono } from './sessao.ts';
 
 const OCUPADO = 'Esse horário acabou de ser preenchido.';
@@ -61,6 +61,15 @@ export const rotasAgendamentos: Rotas = async (app, { banco, agora }) => {
     const { rowCount } = await banco.query("update agendamentos set status = 'cancelado' where id = $1 and codigo_hash = $2 and status in ('confirmado', 'cancelado')", [req.params.id, resumo(req.body.codigo)]);
     if (!rowCount) throw new ErroApi(404, 'Reserva não encontrada.');
     return res.code(204).send(null);
+  });
+
+  app.get('/agendamentos/fora-do-horario', {
+    onRequest, schema: { tags, summary: 'Quem já marcou e ficou fora do horário da casa ou do barbeiro (painel)', description: 'Acontece quando o dono fecha um dia ou muda uma folga, um almoço ou o expediente depois da reserva.', response: { 200: T.Array(Agendamento), 401: Erro } },
+  }, async () => {
+    const hoje = agora(), a = await lerAgenda(banco, hoje, hoje.data, '9999-12-30');
+    const cadeiras = new Map((await banco.query<Cadeira>('select id, folga, (extract(epoch from almoco) / 60)::int as almoco from barbeiros')).rows.map((c) => [c.id, c]));
+    const { rows } = await banco.query<Marcado>(`${LER} where a.status = 'confirmado' and a.fim > $1::timestamp at time zone '${FUSO}' order by a.inicio, a.barbeiro_id`, [`${hoje.data} ${paraHora(hoje.min)}`]);
+    return rows.filter((m) => { const c = cadeiras.get(m.barbeiroId), [data = '', hora = ''] = m.inicio.split('T'); return c && !a.cabe(c, data, paraMin(hora), m.duracao); });
   });
 
   app.get('/agendamentos/:barbeiro_id', {

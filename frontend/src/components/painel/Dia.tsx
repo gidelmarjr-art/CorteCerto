@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Marca } from '@/components/ui/Marca';
 import { buscarHorarios, listarAgendamentos, mudarStatus, ouvirAgenda } from '@/lib/api';
-import { useCadastro } from '@/components/ui/Cadastro';
 import { mascaraTelefone } from '@/lib/contato';
 import { listar } from '@/lib/sacola';
 import { linkVaga } from '@/lib/proximo';
-import { agora, dataLonga, diaDaSemana, expediente, falaDia, falaDuracao, falaHora, nomeDoDia, paraMin, reais, somaDias } from '@/lib/tempo';
+import { agora, dataLonga, diaDaSemana, ehData, expediente, falaDia, falaDuracao, falaHora, naSemana, paraMin, reais, somaDias } from '@/lib/tempo';
+import { usePainel } from './Contexto';
 import { ErroApi, type Agendamento, type Horario, type Status } from '@/lib/tipos';
 
 const PX = 1.5; // altura de um minuto na grade
@@ -17,15 +17,16 @@ interface Dia { data: string; porBarbeiro: Record<string, { lista: Agendamento[]
 const inicioDe = (a: Agendamento) => paraMin(a.inicio.slice(11)) ?? 0;
 const fimDe = (a: Agendamento) => inicioDe(a) + a.duracao;
 
-export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: () => void }) {
-  const { barbeiros, funcionamento } = useCadastro(), { passo } = funcionamento;
-  const nomeBarbeiro = (id: string) => barbeiros.find((b) => b.id === id)?.nome ?? '';
+/** A agenda de um dia, uma coluna por barbeiro. */
+export function Dia() {
+  const { aoExpirar, cadastro: { barbeiros: equipe, diasFechados, funcionamento }, recarregar } = usePainel(), { passo } = funcionamento, url = useSearchParams(), pedida = url.get('data'), ver = url.get('ver') ?? undefined;
+  const nomeBarbeiro = (id: string) => equipe.find((b) => b.id === id)?.nome ?? '';
   const [relogio, setRelogio] = useState<ReturnType<typeof agora>>();
   const [data, setData] = useState('');
   const [dia, setDia] = useState<Dia>();
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState<string>();
-  const [quem, setQuem] = useState(barbeiros[0]?.id ?? '');
+  const [quem, setQuem] = useState(equipe.find((b) => b.ativo)?.id ?? '');
   const [salvando, setSalvando] = useState(false);
   const pedido = useRef(0);
 
@@ -35,52 +36,57 @@ export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: (
     setRelogio(a);
     let d = a.data;
     for (let i = 0; i < 14 && !expediente(d, funcionamento); i++) d = somaDias(d, 1);
-    setData(d);
+    setData((x) => x || d);
     const id = setInterval(() => setRelogio(agora()), 30_000);
     return () => clearInterval(id);
   }, [funcionamento]);
+
+  // o aviso de quem ficou fora do horário traz direto para o dia e o atendimento
+  useEffect(() => { if (ehData(pedida)) { setData(pedida); setAberto(ver); } }, [pedida, ver]);
 
   const carregar = useCallback(async () => {
     if (!data) return;
     const n = ++pedido.current;
     try {
-      const partes = await Promise.all(barbeiros.map(async (b) => { const [lista, vagas] = await Promise.all([listarAgendamentos(b.id, data), buscarHorarios(b.id, data)]); return [b.id, { lista, vagas }] as const; }));
+      const partes = await Promise.all(equipe.map(async (b) => { const [lista, vagas] = await Promise.all([listarAgendamentos(b.id, data), b.ativo ? buscarHorarios(b.id, data) : []]); return [b.id, { lista, vagas }] as const; }));
       if (n === pedido.current) { setDia({ data, porBarbeiro: Object.fromEntries(partes) }); setErro(''); }
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) aoExpirar();
       else if (n === pedido.current) setErro('Não deu para carregar a agenda deste dia.');
     }
-  }, [aoExpirar, barbeiros, data]);
+  }, [aoExpirar, data, equipe]);
   useEffect(() => { void carregar(); return ouvirAgenda(() => void carregar()); }, [carregar]);
 
-  const atual = dia?.data === data ? dia : undefined, faixa = data ? expediente(data, funcionamento) : null;
+  const atual = dia?.data === data ? dia : undefined, casa = data ? expediente(data, funcionamento) : null;
   const todos = useMemo(() => (atual ? Object.values(atual.porBarbeiro).flatMap((x) => x.lista).filter((a) => a.status !== 'cancelado').sort((a, b) => a.inicio.localeCompare(b.inicio)) : []), [atual]);
+  // quem já saiu da equipe continua nos dias em que atendeu
+  const barbeiros = equipe.filter((b) => b.ativo || atual?.porBarbeiro[b.id]?.lista.some((a) => a.status !== 'cancelado'));
+  // se alguém está marcado fora do expediente, a grade cresce até caber
+  const pontas = [...(casa ?? []), ...todos.flatMap((a) => [Math.floor(inicioDe(a) / 60) * 60, Math.ceil(fimDe(a) / 60) * 60])], faixa = pontas.length ? [Math.min(...pontas), Math.max(...pontas)] as const : null;
+  const motivo = diasFechados.find((d) => d.data === data)?.motivo;
   const ehHoje = !!relogio && data === relogio.data, min = ehHoje ? relogio.min : undefined;
   const confirmados = todos.filter((a) => a.status === 'confirmado'), concluidos = todos.filter((a) => a.status === 'concluido'), faltas = todos.filter((a) => a.status === 'faltou').length;
   const soma = (l: Agendamento[]) => l.reduce((t, a) => t + a.preco, 0);
   const vagas = atual ? Object.values(atual.porBarbeiro).reduce((t, x) => t + x.vagas.filter((v) => v.livre).length, 0) : 0;
   const fila = confirmados.filter((a) => min === undefined || fimDe(a) > min);
   const escolhido = todos.find((a) => a.id === aberto);
+  // no celular a grade mostra um barbeiro por vez: abre no de quem foi escolhido
+  const doEscolhido = escolhido?.barbeiroId;
+  useEffect(() => { if (doEscolhido) setQuem(doEscolhido); }, [doEscolhido]);
 
   const mudar = async (a: Agendamento, status: Status) => {
     setSalvando(true);
-    try { await mudarStatus(a.id, status); if (status === 'cancelado') setAberto(undefined); await carregar(); } catch (e) { if (e instanceof ErroApi && e.status === 401) aoExpirar(); else setErro(e instanceof ErroApi && e.status === 409 ? e.message : 'Não deu para salvar a mudança. Tente de novo.'); } finally { setSalvando(false); }
+    try { await mudarStatus(a.id, status); if (status === 'cancelado') setAberto(undefined); await Promise.all([carregar(), recarregar()]); } catch (e) { if (e instanceof ErroApi && e.status === 401) aoExpirar(); else setErro(e instanceof ErroApi && e.status === 409 ? e.message : 'Não deu para salvar a mudança. Tente de novo.'); } finally { setSalvando(false); }
   };
 
   const primeiro = fila[0];
-  const achado = !atual ? '' : !faixa ? 'A casa não abre neste dia.' : primeiro
+  const achado = !atual ? '' : !casa ? `Casa fechada${motivo ? `: ${motivo}` : ' neste dia'}.${fila.length ? ` ${fila.length === 1 ? 'Um cliente ainda está marcado' : `${fila.length} clientes ainda estão marcados`}.` : ''}` : primeiro
     ? `${min !== undefined && inicioDe(primeiro) <= min ? 'Na cadeira' : 'Próximo'}: ${primeiro.cliente}, ${falaHora(inicioDe(primeiro))}, com ${nomeBarbeiro(primeiro.barbeiroId)}.`
     : 'Nenhum atendimento pela frente neste dia.';
-  const horas = faixa ? Array.from({ length: (faixa[1] - faixa[0]) / 60 + 1 }, (_, i) => faixa[0] + i * 60) : [];
+  const horas = faixa ? Array.from({ length: Math.floor((faixa[1] - faixa[0]) / 60) + 1 }, (_, i) => faixa[0] + i * 60) : [];
 
   return (
-    <div className="min-h-svh bg-white">
-      <header className="flex h-16 items-center justify-between gap-4 bg-gelo px-margem">
-        <div className="flex items-center gap-2.5"><Marca className="size-6" /><span className="font-titulo text-[1.1875rem] font-bold tracking-[-0.03em]">CorteCerto</span><span className="text-peq text-cinza">Painel</span></div>
-        <nav aria-label="Painel" className="flex gap-5 text-peq font-medium"><Link href="/" className="underline-offset-4 hover:underline">Ver o site</Link><button type="button" onClick={aoSair} className="underline-offset-4 hover:underline">Sair</button></nav>
-      </header>
-
-      <main id="conteudo" className="px-margem pt-7 pb-16">
+    <>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <h1 className="min-h-[1.15em] text-[clamp(1.625rem,2.4vw,2.125rem)] leading-tight first-letter:uppercase">{data && dataLonga(data)}</h1>
@@ -98,22 +104,22 @@ export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: (
         {erro && <p role="alert" className="mt-5 font-semibold text-erro">{erro} <button type="button" onClick={() => void carregar()} className="underline underline-offset-4">Tentar de novo</button></p>}
 
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-2xl bg-gelo px-5 py-4 md:grid-cols-4">
-          {([['Pela frente', String(fila.length), fila.length === 1 ? 'atendimento' : 'atendimentos'], ['Concluídos', String(concluidos.length), faltas ? `e ${faltas} ${faltas === 1 ? 'falta' : 'faltas'}` : 'sem faltas'], ['Recebido', reais(soma(concluidos)), `de ${reais(soma(concluidos) + soma(confirmados))} no dia`], ['Vagas de 30 min', String(vagas), 'para preencher']] as const).map(([t, v, u]) => (
+          {([['Pela frente', String(fila.length), fila.length === 1 ? 'atendimento' : 'atendimentos'], ['Concluídos', String(concluidos.length), faltas ? `e ${faltas} ${faltas === 1 ? 'falta' : 'faltas'}` : 'sem faltas'], ['Recebido', reais(soma(concluidos)), `de ${reais(soma(concluidos) + soma(confirmados))} no dia`], [`Vagas de ${falaDuracao(passo)}`, String(vagas), 'para preencher']] as const).map(([t, v, u]) => (
             <div key={t}><dt className="text-peq text-cinza">{t}</dt><dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[1.5rem] leading-tight font-semibold tabular-nums">{atual ? v : '–'}<span className="text-peq font-normal text-cinza">{atual && u}</span></dd></div>
           ))}
         </dl>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section aria-label="Grade do dia" className="min-w-0">
-            <div role="group" aria-label="Barbeiro" style={{ gridTemplateColumns: `repeat(${barbeiros.length}, minmax(0, 1fr))` }} className="mb-4 grid gap-1 rounded-full bg-gelo p-1 md:hidden">
-              {barbeiros.map((b) => <button key={b.id} type="button" aria-pressed={b.id === quem} onClick={() => setQuem(b.id)} className={`h-11 rounded-full text-peq font-semibold ${b.id === quem ? 'bg-tinta text-white' : ''}`}>{b.nome}</button>)}
+            <div role="group" aria-label="Barbeiro" style={{ gridTemplateColumns: `repeat(${barbeiros.length}, minmax(4.75rem, 1fr))` }} className="mb-4 grid gap-1 overflow-x-auto rounded-full bg-gelo p-1 [scrollbar-width:none] md:hidden">
+              {barbeiros.map((b) => <button key={b.id} type="button" aria-pressed={b.id === quem} onClick={() => setQuem(b.id)} className={`h-11 truncate rounded-full px-2 text-peq font-semibold ${b.id === quem ? 'bg-tinta text-white' : ''}`}>{b.nome}</button>)}
             </div>
-            {!faixa ? data && <p className="rounded-2xl bg-gelo px-6 py-14 text-center">Casa fechada {nomeDoDia(diaDaSemana(data))}. Use as setas para ver outro dia.</p> : (
+            {!faixa ? data && <p className="rounded-2xl bg-gelo px-6 py-14 text-center">{motivo ?? `A casa não abre ${naSemana(diaDaSemana(data))}`}. Use as setas para ver outro dia.</p> : (
               <div style={{ '--cadeiras': barbeiros.length } as CSSProperties} className="grid grid-cols-[3rem_minmax(0,1fr)] md:grid-cols-[3rem_repeat(var(--cadeiras),minmax(0,1fr))]">
                 <span />
                 {barbeiros.map((b) => {
                   const n = atual?.porBarbeiro[b.id]?.lista.filter((a) => a.status !== 'cancelado').length ?? 0;
-                  return <div key={b.id} className={`px-1.5 pb-3 ${b.id === quem ? '' : 'max-md:hidden'}`}><h2 className="font-corpo text-base font-semibold tracking-normal">{b.nome}</h2><p className="text-peq text-cinza">{b.folga === diaDaSemana(data) ? 'Folga' : `${n} ${n === 1 ? 'horário' : 'horários'}`}</p></div>;
+                  return <div key={b.id} className={`px-1.5 pb-3 ${b.id === quem ? '' : 'max-md:hidden'}`}><h2 className="truncate font-corpo text-base font-semibold tracking-normal">{b.nome}</h2><p className="truncate text-peq text-cinza">{b.folga === diaDaSemana(data) && !n ? 'Folga' : `${n} ${n === 1 ? 'horário' : 'horários'}`}</p></div>;
                 })}
                 <div className="relative" style={{ height: (faixa[1] - faixa[0]) * PX }}>
                   {horas.map((h) => <span key={h} className="absolute -translate-y-1/2 text-[0.8125rem] text-cinza tabular-nums first:translate-y-0 last:-translate-y-full" style={{ top: (h - faixa[0]) * PX }}>{falaHora(h)}</span>)}
@@ -122,8 +128,8 @@ export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: (
                   const x = atual?.porBarbeiro[b.id], folga = b.folga === diaDaSemana(data);
                   return (
                     <div key={b.id} className={`relative ${b.id === quem ? '' : 'max-md:hidden'}`} style={{ height: (faixa[1] - faixa[0]) * PX, backgroundImage: `repeating-linear-gradient(var(--color-gelo2) 0 1px, transparent 1px ${60 * PX}px)` }}>
-                      {folga ? <p className="absolute inset-x-1.5 inset-y-0 grid place-items-center rounded-xl bg-gelo text-peq text-cinza">Folga</p> : <>
-                        <p className="absolute inset-x-1.5 flex items-center rounded-lg bg-gelo px-3 text-peq text-cinza" style={{ top: (b.almoco - faixa[0]) * PX + 2, height: 60 * PX - 3 }}>Almoço</p>
+                      {folga || !casa ? <p className="absolute inset-x-1.5 inset-y-0 grid place-items-center rounded-xl bg-gelo text-peq text-cinza">{casa ? 'Folga' : 'Fechado'}</p>
+                        : <p className="absolute inset-x-1.5 flex items-center rounded-lg bg-gelo px-3 text-peq text-cinza" style={{ top: (b.almoco - faixa[0]) * PX + 2, height: 60 * PX - 3 }}>Almoço</p>}
                         {x?.vagas.filter((v) => v.livre).map((v) => <Link key={v.hora} href={linkVaga({ barbeiro: b, data, hora: v.hora })} aria-label={`Agendar ${falaHora(paraMin(v.hora) ?? 0)} com ${b.nome}`} className="absolute inset-x-1.5 flex items-center rounded-lg px-3 text-peq font-medium text-transparent transition-colors duration-150 hover:bg-gelo hover:text-tinta focus-visible:bg-gelo focus-visible:text-tinta" style={{ top: ((paraMin(v.hora) ?? 0) - faixa[0]) * PX + 2, height: passo * PX - 3 }}>Agendar {falaHora(paraMin(v.hora) ?? 0)}</Link>)}
                         {x?.lista.filter((a) => a.status !== 'cancelado').map((a) => {
                           const ini = inicioDe(a), alt = a.duracao * PX - 3, agoraMesmo = a.status === 'confirmado' && min !== undefined && ini <= min && fimDe(a) > min;
@@ -136,7 +142,6 @@ export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: (
                             </button>
                           );
                         })}
-                      </>}
                       {min !== undefined && min >= faixa[0] && min <= faixa[1] && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-0.5 bg-tinta" style={{ top: (min - faixa[0]) * PX }} />}
                     </div>
                   );
@@ -179,8 +184,7 @@ export function Painel({ aoSair, aoExpirar }: { aoSair: () => void; aoExpirar: (
             </section>
           </aside>
         </div>
-      </main>
-    </div>
+    </>
   );
 }
 

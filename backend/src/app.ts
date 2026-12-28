@@ -10,6 +10,7 @@ import { ErroApi } from './erros.ts';
 import { rotasAgenda } from './rotas/agenda.ts';
 import { rotasAgendamentos } from './rotas/agendamentos.ts';
 import { rotasCadastros } from './rotas/cadastros.ts';
+import { rotasFotos } from './rotas/fotos.ts';
 import { rotasSessao } from './rotas/sessao.ts';
 import { agora as agoraDeVerdade, type Momento } from './tempo.ts';
 
@@ -19,13 +20,14 @@ export async function criarApp({ banco, agora = agoraDeVerdade, limites = true, 
     trustProxy: proxies,
     bodyLimit: 32 * 1024,
     // campo a mais ou tipo errado é erro de quem chamou, não algo para consertar em silêncio
-    ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
+    ajv: { customOptions: { removeAdditional: false, coerceTypes: false, multipleOfPrecision: 6 } }, // sem a precisão, 19,99 não passaria como múltiplo de 0,01
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   app.setErrorHandler((e: FastifyError | ErroApi, req, res) => {
     if (e instanceof ErroApi) return res.code(e.status).send({ erro: e.message });
     if (e.validation) return res.code(422).send({ erro: `Confira os dados enviados: ${e.message}.` });
     if (e.statusCode === 429) return res.code(429).send({ erro: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.' });
+    if (e.statusCode === 413) return res.code(413).send({ erro: 'O arquivo é grande demais.' });
     if (e.statusCode && e.statusCode < 500) return res.code(e.statusCode).send({ erro: 'Pedido inválido.' });
     req.log.error(e);
     return res.code(500).send({ erro: 'Algo deu errado do nosso lado. Tente de novo em instantes.' });
@@ -45,6 +47,7 @@ export async function criarApp({ banco, agora = agoraDeVerdade, limites = true, 
   await app.register(rotasCadastros, contexto);
   await app.register(rotasAgenda, contexto);
   await app.register(rotasAgendamentos, contexto);
+  await app.register(rotasFotos, contexto);
   await app.register(rotasSessao, contexto);
   app.get('/saude', { schema: { hide: true } }, async () => { await banco.query('select 1'); return { ok: true }; });
   return app;

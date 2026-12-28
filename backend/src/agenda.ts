@@ -1,12 +1,12 @@
 /* As regras de horário da casa. Primeiro o cálculo, que não conhece o banco; depois a leitura do que ele precisa.
    A mesma conta serve para mostrar os horários e para aceitar uma reserva. */
 import type { Consulta } from './banco.ts';
-import { diaDaSemana, FUSO, paraHora, paraMin, somaDias, type Momento } from './tempo.ts';
+import { diaDaSemana, diasEntre, FUSO, paraHora, paraMin, somaDias, type Momento } from './tempo.ts';
 
 export type Faixa = readonly [ini: number, fim: number];
 export interface Horario { hora: string; livre: boolean }
 export interface Regras { passo: number; diasAbertos: number; antecedencia: number }
-export interface Cadeira { id: string; folga: number; almoco: number }
+export interface Cadeira { id: string; folga: number | null; almoco: number }
 
 const ALMOCO = 60;
 
@@ -35,10 +35,15 @@ export class Agenda {
     this.regras = d.regras; this.agora = d.agora; this.semana = d.semana; this.fechados = d.fechados; this.ocupados = d.ocupados;
   }
   get ultimoDia() { return somaDias(this.agora.data, this.regras.diasAbertos); }
+  /** Se um atendimento já marcado ainda cai dentro do expediente. */
+  cabe(c: Cadeira, data: string, ini: number, dura: number): boolean {
+    return !this.fechados.has(data) && turnos(this.semana.get(diaDaSemana(data)), c, data).some(([i, f]) => ini >= i && ini + dura <= f);
+  }
   /** Os horários de uma cadeira num dia. Dia que já passou ou além do prazo não tem nenhum. */
   de(c: Cadeira, data: string, dura = this.regras.passo): Horario[] {
     if (data < this.agora.data || data > this.ultimoDia || this.fechados.has(data)) return [];
-    const minimo = data === this.agora.data ? this.agora.min + this.regras.antecedencia : 0;
+    // a antecedência pode passar da meia-noite: com 24 h, também amanhã só abre a partir desta hora
+    const minimo = this.agora.min + this.regras.antecedencia - 1440 * diasEntre(this.agora.data, data);
     return horarios(turnos(this.semana.get(diaDaSemana(data)), c, data), this.ocupados.get(`${c.id} ${data}`) ?? [], dura, this.regras.passo, minimo);
   }
 }

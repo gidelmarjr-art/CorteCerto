@@ -14,19 +14,26 @@ export interface Barbeiro {
   id: string;
   nome: string;
   especialidade: string;
-  /** o corte que é a marca da pessoa; a imagem é public/img/<id>.webp */
+  /** null = sem foto. O endereço para a página vem de enderecoFoto */
+  foto: string | null;
+  /** a foto tem fundo transparente */
+  recorte: boolean;
+  /** o corte que é a marca da pessoa; "imagem" descreve a foto para quem não a vê */
   corte: { nome: string; detalhe: string; imagem: string; servico: string };
   /** o produto que essa pessoa mais usa e por quê; aparece na página inicial, logo depois dos barbeiros */
   favorito: { produto: string; motivo: string };
-  /** dia de folga na semana (0 = domingo) */
-  folga: number;
+  /** dia de folga na semana (0 = domingo); null = sem folga fixa */
+  folga: number | null;
   /** início do almoço, em minutos; dura uma hora */
   almoco: number;
 }
 export type Fio = 'liso' | 'ondulado' | 'cacheado' | 'crespo' | 'barba';
 export interface Produto {
-  /** também é o nome das fotos: public/img/<id>.webp e, sem fundo, public/img/solo-<id>.webp */
   id: string;
+  /** null = sem foto. O endereço para a página vem de enderecoFoto */
+  foto: string | null;
+  /** a embalagem sem fundo, para o carrossel do celular */
+  solo: string | null;
   nome: string;
   /** uma palavra, para o nome gigante do carrossel no celular */
   curto: string;
@@ -56,6 +63,12 @@ export interface Funcionamento {
   diasAbertos: number;
   /** antecedência mínima, em minutos */
   antecedencia: number;
+}
+export interface DiaFechado { data: string; motivo: string }
+/** O que o painel edita: tudo do site mais o que já saiu dele. */
+export interface CadastroDoDono {
+  servicos: (Servico & { ativo: boolean })[]; barbeiros: (Barbeiro & { ativo: boolean })[]; produtos: (Produto & { ativo: boolean })[];
+  funcionamento: Funcionamento; diasFechados: DiaFechado[];
 }
 export interface Cadastro { servicos: readonly Servico[]; barbeiros: readonly Barbeiro[]; produtos: readonly Produto[]; funcionamento: Funcionamento }
 

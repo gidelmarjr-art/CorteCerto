@@ -13,6 +13,7 @@ const utc = (data: string) => new Date(`${data}T12:00:00Z`);
 /** Recusa também datas que não existem, como 2027-02-30. */
 export const ehData = (t: string) => /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(utc(t).getTime()) && utc(t).toISOString().startsWith(t);
 export const somaDias = (data: string, n: number) => { const d = utc(data); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const diasEntre = (de: string, ate: string) => Math.round((utc(ate).getTime() - utc(de).getTime()) / 86_400_000);
 export const diaDaSemana = (data: string) => utc(data).getUTCDay();
 
 const dois = (n: number) => String(n).padStart(2, '0');
