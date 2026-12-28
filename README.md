@@ -122,38 +122,6 @@ Cada parte tem o próprio README, com os comandos e os detalhes: [frontend](fron
 | TypeScript 7           | Tipos que apontam erros antes de publicar, nas duas partes |
 | Vercel e Supabase      | Hospedagem do site, do servidor e do banco                 |
 
-## Como rodar
-
-É preciso ter o [Node.js 24](https://nodejs.org) e o [Docker](https://www.docker.com) aberto. O servidor sobe primeiro, porque o site busca nele os serviços e a agenda.
-
-**1. Servidor**, em um terminal:
-
-```bash
-cd backend
-npm install
-cp .env.example .env
-npm run preparar
-npm run dev
-```
-
-Antes do `preparar`, escreva em `DONO_SENHA`, no `.env`, a senha do painel. Para ver a agenda com movimento, rode também `npm run exemplos`.
-
-**2. Site**, em outro terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-| Endereço                       | O que abre                    |
-| ------------------------------ | ----------------------------- |
-| `http://localhost:3000`        | O site                        |
-| `http://localhost:3000/painel` | O painel                      |
-| `http://localhost:3333/docs`   | A lista de rotas, para testar |
-
-Para colocar no ar, siga o [passo a passo da publicação](docs/publicar.md).
-
 ## Como funciona por dentro
 
 - **Abertura:** `Abertura.tsx`, em `frontend/src/components/secoes`, calcula a cortina, as letras e as metades a cada quadro, pelo tempo na entrada e pela rolagem depois.
@@ -163,12 +131,3 @@ Para colocar no ar, siga o [passo a passo da publicação](docs/publicar.md).
 - **Conversa entre as partes:** o navegador só fala com o site, que repassa os pedidos ao servidor. Assim, o login do painel fica em um cookie que os scripts da página não leem.
 - **Imagens:** as ferramentas, os bustos, o relógio e os produtos foram modelados em 3D para este site, em `frontend/estudio`.
 - **Acessibilidade:** quem prefere menos movimento no aparelho vê o site sem a entrada e sem a rolagem presa. O site também funciona pelo teclado.
-
-## Antes de abrir para clientes
-
-- [ ] Endereço, telefone, WhatsApp e Instagram em `frontend/src/lib/dados.ts`
-- [ ] Serviços, preços, durações, barbeiros, folgas, horários e feriados reais, no painel
-- [ ] Produtos, preços, medidas e fotos reais, no painel. As embalagens de amostra foram criadas para o site
-- [ ] Respostas das dúvidas e textos de higiene da seção "Do vidro azul para o corte"
-- [ ] Aviso de privacidade, já que o site recebe nome e telefone
-- [ ] Planos pagos da Vercel e do Supabase, pelo uso comercial e pela cópia de segurança

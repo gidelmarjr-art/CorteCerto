@@ -15,19 +15,6 @@ O servidor da barbearia. Ele guarda os cadastros, calcula os horários livres e 
 - **Limites de uso:** segura quem tenta senhas ou reservas demais.
 - **Lista de rotas:** em `/docs`, no seu computador, com um botão para testar cada uma.
 
-## Como rodar
-
-É preciso ter o [Node.js 24](https://nodejs.org) e o [Docker](https://www.docker.com) aberto. Dentro desta pasta:
-
-```bash
-npm install
-cp .env.example .env
-npm run preparar
-npm run dev
-```
-
-Antes do `preparar`, escreva em `DONO_SENHA`, no `.env`, a senha do painel, com 10 caracteres ou mais. O servidor abre em `http://localhost:3333`, e a lista de rotas, em `http://localhost:3333/docs`.
-
 ### Comandos
 
 | Comando             | Para que serve                                                                  |

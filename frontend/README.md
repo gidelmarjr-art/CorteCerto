@@ -23,34 +23,6 @@ Até 900 px de largura, o site muda para uma composição de celular: os produto
 
 ![Abertura, calendário, barbeiro e produto favorito no celular](../docs/celular.webp)
 
-## Como rodar
-
-O [servidor](../backend/README.md#como-rodar) precisa estar ligado antes. Depois, dentro desta pasta:
-
-```bash
-npm install
-npm run dev
-```
-
-O site abre em `http://localhost:3000`, e o painel, em `http://localhost:3000/painel`.
-
-| Comando         | Para que serve                                          |
-| --------------- | ------------------------------------------------------- |
-| `npm run dev`   | Liga o site e atualiza a cada mudança                   |
-| `npm run build` | Gera a versão de produção, também com o servidor ligado |
-| `npm start`     | Abre a versão de produção                               |
-| `npm run tipos` | Confere os tipos do TypeScript                          |
-
-## Como mudar o conteúdo
-
-| O que mudar                                                       | Onde                                          |
-| ----------------------------------------------------------------- | --------------------------------------------- |
-| Serviços, preços, barbeiros, produtos, fotos, horários e feriados | No painel, sem mexer no código                |
-| Telefone, WhatsApp, Instagram, endereço e dúvidas                 | `src/lib/dados.ts`                            |
-| Títulos e textos de cada parte da página                          | `src/components/secoes`, um arquivo por seção |
-| Cores, tamanhos de texto e espaços                                | `src/app/globals.css`                         |
-| Foto do alto de `/produtos`                                       | `public/img/linha.webp`                       |
-
 ## Como a pasta é organizada
 
 ```text
